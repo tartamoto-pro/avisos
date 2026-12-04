@@ -74,7 +74,8 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .g .lab.t i{width:10px;height:10px;border-radius:50%;background:var(--c);margin-top:7px;flex:none}
 .g .lab.t small{display:block;font-weight:400;color:var(--mut)}
 .g .past{background:light-dark(#fafbfc,#141d29)}
-.g .drop{cursor:pointer}.g .drop:hover{background:light-dark(#fff6ef,#231c17)}
+.g .drop{cursor:pointer}.g .drop.sobre{background:light-dark(#ffe3cf,#3a2617)!important;outline:2px dashed var(--fl);outline-offset:-3px}
+.av[draggable=true]{cursor:grab}.g .drop:hover{background:light-dark(#fff6ef,#231c17)}
 .av{display:block;width:100%;text-align:left;border:0;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card));border-radius:6px;padding:4px 7px;margin-bottom:4px;min-height:0;font-size:14px;line-height:1.3}
 .av b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .av>span:not(.tk):not(.tg):not(.no){display:block;color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
@@ -250,7 +251,7 @@ const semana=()=>{const l=add(lunes(hoy),7*st.sem);return[0,1,2,3,4,5].map(i=>is
 const ord=(x,y)=>(x.hora||'00').localeCompare(y.hora||'00');
 function card(a){
   const t=linea1(a.texto),ok=a.estado==='ok',no=a.estado==='nohecho';
-  return`<button class="av${ok?' ok':''}" style="--c:${COL[a.tec]}" data-id="${a.id}">${ok?'<span class="tk">✓</span>':''}${no?`<span class="no">✗ No hecho: ${esc(a.motivo||'')}</span>`:''}${a.emp?`<span class="tg">${esc(etiqueta(a))}</span>`:''}<b>${esc(t)}</b><span>${esc(a.hora||'sin hora')}${a.tec?' · '+esc(a.tec):' · sin asignar'}${tel(a.texto)?' · '+esc(tel(a.texto)):''}</span></button>`;
+  return`<button class="av${ok?' ok':''}" style="--c:${COL[a.tec]}" data-id="${a.id}" draggable="${st.vista!=='dias'}">${ok?'<span class="tk">✓</span>':''}${no?`<span class="no">✗ No hecho: ${esc(a.motivo||'')}</span>`:''}${a.emp?`<span class="tg">${esc(etiqueta(a))}</span>`:''}<b>${esc(t)}</b><span>${esc(a.hora||'sin hora')}${a.tec?' · '+esc(a.tec):' · sin asignar'}${tel(a.texto)?' · '+esc(tel(a.texto)):''}</span></button>`;
 }
 function head(d){const x=parse(d);return`<div class="hh${d===HOY?' hoy':''}" data-dia="${d}" title="Ver el día">${DN[x.getDay()]} <b>${x.getDate()}</b></div>`}
 const enHora=(a,H)=>{if(!a.hora)return false;const k=+a.hora.slice(0,2);return k===H||(H===8&&k<8)||(H===19&&k>19)};
@@ -287,7 +288,7 @@ function renderGrid(){
   }
   g.innerHTML=h;
   const ok=vis.filter(a=>a.estado==='ok').length;
-  const ayuda={dias:'Pulsa un día para verlo entero, con una columna por técnico.',tecs:'Pulsa un hueco vacío para meter un aviso ahí, o un aviso para editarlo.',dia:'Pulsa un hueco vacío para meter un aviso con ese técnico y esa hora, o un aviso para editarlo.'}[st.vista];
+  const ayuda={dias:'Pulsa un día para verlo entero, con una columna por técnico.',tecs:'Arrastra un aviso a otro técnico o a otro día para cambiarlo. Pulsa un hueco vacío para meter un aviso ahí.',dia:'Arrastra un aviso a la columna de otro técnico (o a otra hora) para pasárselo. Pulsa un hueco vacío para meter un aviso ahí.'}[st.vista];
   const nh=vis.filter(a=>a.estado==='nohecho').length,ce=st.avisos.filter(a=>a.estado==='cerrado').length;
   $('resumen').textContent=`${vis.length} avisos esta semana · ${ok} realizados por cerrar · ${nh} no hechos para volver a citar · ${ce} cerrados en el archivo. ${ayuda}`;
 }
@@ -355,6 +356,23 @@ const mover=n=>{
   let d=parse(st.dia);do{d=add(d,n)}while(d.getDay()===0);
   st.dia=iso(d);st.pdia=st.dia;st.sem=Math.round((lunes(d)-lunes(hoy))/6048e5);all();
 };
+// Arrastrar y soltar avisos entre técnicos y horas
+let arr=null;
+$('grid').addEventListener('dragstart',e=>{const b=e.target.closest('[data-id]');if(!b)return;arr=+b.dataset.id;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',String(arr))}catch(_){}});
+$('grid').addEventListener('dragover',e=>{const c=e.target.closest('.drop');if(!c||arr==null)return;e.preventDefault();document.querySelectorAll('.drop.sobre').forEach(x=>x!==c&&x.classList.remove('sobre'));c.classList.add('sobre')});
+$('grid').addEventListener('dragleave',e=>{const c=e.target.closest('.drop');if(c&&!c.contains(e.relatedTarget))c.classList.remove('sobre')});
+$('grid').addEventListener('dragend',()=>{arr=null;document.querySelectorAll('.drop.sobre').forEach(x=>x.classList.remove('sobre'))});
+$('grid').addEventListener('drop',e=>{
+  const c=e.target.closest('.drop');if(!c||arr==null)return;e.preventDefault();
+  const a=st.avisos.find(x=>x.id===arr);arr=null;if(!a)return;
+  const antes=a.tec+a.fecha+a.hora;
+  if(c.dataset.t!==undefined)a.tec=c.dataset.t;
+  if(c.dataset.f)a.fecha=c.dataset.f;
+  if(c.dataset.h!==undefined&&c.dataset.h!==(a.hora?a.hora.slice(0,2)+':00':''))a.hora=c.dataset.h;
+  if(a.estado==='nohecho'&&antes!==a.tec+a.fecha+a.hora){a.estado='pend';a.motivo=''}
+  if(a.tec&&!st.ver.includes(a.tec))st.ver.push(a.tec);
+  all();
+});
 $('prev').onclick=()=>mover(-1);$('next').onclick=()=>mover(1);
 $('hoyb').onclick=()=>{st.sem=0;st.dia=HOY;st.pdia=HOY;all()};
 document.querySelector('.seg').onclick=e=>{const b=e.target.closest('[data-v]');if(b){st.vista=b.dataset.v;all()}};
