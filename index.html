@@ -1,0 +1,378 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Butanhogar · Avisos</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;500;600;700&family=Barlow+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<style>
+/* VOICE: herramienta de oficina, clara y rápida, sin adornos.
+   IDEA: la planificación semanal de un taller: la semana por días (como Todoist) o por técnicos (como el dispatcher de Repsol).
+   PICTURE: la propia semana a pantalla completa + el móvil del técnico al lado.
+   COLOUR and TYPE: azul gas profundo, llama naranja de acento, un color por técnico; Barlow / Barlow Condensed.
+   LAYOUT: barra arriba, mandos de semana, cuadrícula a lo ancho, móvil a la derecha (abajo en pantallas estrechas). */
+:root{color-scheme:light dark;--bg:light-dark(#f4f6f9,#0e1520);--card:light-dark(#fff,#18222f);--ink:light-dark(#13202e,#e8eef5);--mut:light-dark(#5b6b7c,#93a3b5);--line:light-dark(#dde3ea,#2a3746);--soft:light-dark(#e9eef4,#131c28);--blue:#0b3d6e;--fl:#f26a1b;--ok:light-dark(#1d7a46,#4fc583);--okbg:light-dark(#e2f4ea,#173326)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 Barlow,system-ui,sans-serif;overflow-x:clip}
+button,input,select,textarea{font:inherit;color:inherit}
+button{cursor:pointer;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 14px}
+button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-visible{outline:3px solid var(--fl);outline-offset:2px}
+.pri{background:var(--fl);border-color:var(--fl);color:#fff;font-weight:600}
+.hd{font-family:'Barlow Condensed',Barlow,sans-serif}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+
+<style>
+.top{background:var(--blue);color:#fff;padding:12px max(3vw,14px);display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center}
+.top h1{margin:0;font-size:30px;line-height:1.05;flex:1 1 220px}
+.top h1 small{display:block;font:500 14px Barlow;opacity:.8}
+.top label{font-size:14px;opacity:.9}
+.top select{min-height:44px;border-radius:10px;border:0;padding:0 10px;background:#fff;color:#13202e;font-size:16px}
+.top .pri{font-size:17px}
+</style>
+<div style="background:#c62828;color:#fff;text-align:center;font-weight:700;padding:8px 14px;font-size:16px">MUESTRA – lo que metas aquí no llega a los técnicos y solo se guarda en este ordenador. Seguid usando To Do.</div>
+<header class="top">
+  <h1 class="hd">Avisos · Butanhogar<small>Página de la oficina — muestra con avisos inventados</small></h1>
+  <label>Mete avisos: <select id="who"><option>Ángel</option><option>Carlos</option><option>Mónica</option></select></label>
+  <button class="pri" id="nuevo">+ Nuevo aviso</button>
+</header>
+
+<style>
+.ctl{padding:12px max(3vw,14px) 6px;display:flex;flex-wrap:wrap;gap:10px 14px;align-items:center}
+.ctl h2{margin:0;font-size:26px;line-height:1.1;flex:1 1 260px}
+.nav{display:flex}.nav button{border-radius:0;margin-left:-1px}.nav button:first-child{border-radius:10px 0 0 10px}.nav button:last-child{border-radius:0 10px 10px 0}
+.seg{display:flex;background:var(--soft);border-radius:12px;padding:3px}
+.seg button{border:0;background:none;min-height:40px}
+.seg button[aria-pressed=true]{background:var(--card);box-shadow:0 1px 3px #0002;font-weight:600}
+.leg{padding:0 max(3vw,14px) 8px;display:flex;flex-wrap:wrap;gap:6px}
+.leg button{min-height:36px;font-size:14px;padding:0 10px 0 8px;display:flex;gap:6px;align-items:center}
+.leg button i{width:12px;height:12px;border-radius:50%;background:var(--c)}
+.leg button[aria-pressed=false]{opacity:.45}
+</style>
+<div class="ctl">
+  <h2 class="hd" id="semana"></h2>
+  <div class="nav"><button id="prev" aria-label="Semana anterior">‹</button><button id="hoyb">Hoy</button><button id="next" aria-label="Semana siguiente">›</button></div>
+  <div class="seg" role="group" aria-label="Vista"><button data-v="dias">Semana</button><button data-v="tecs">Técnicos</button><button data-v="dia">Día</button></div>
+</div>
+<div class="leg" id="leg" aria-label="Mostrar técnicos"></div>
+
+<style>
+.main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;padding:0 max(3vw,14px) 30px;align-items:start}
+@media(max-width:1020px){.main{grid-template-columns:minmax(0,1fr)}}
+.wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
+.g{display:grid;min-width:820px}
+.g>div{border-bottom:1px solid var(--line);border-left:1px solid var(--line);padding:4px;min-height:52px}
+.g .hh{position:sticky;top:0;background:var(--card);text-align:center;font-size:15px;color:var(--mut);padding:8px 4px;min-height:0}
+.g .hh b{font-size:18px;color:var(--ink)}
+.g .hoy b{background:#e0342b;color:#fff;border-radius:7px;padding:0 6px}
+.g .lab{border-left:0;font-size:14px;color:var(--mut);text-align:right;padding:6px 8px 0 4px;white-space:nowrap}
+.g .lab.t{font-weight:600;color:var(--ink);text-align:left;display:flex;gap:6px;align-items:flex-start}
+.g .lab.t i{width:10px;height:10px;border-radius:50%;background:var(--c);margin-top:7px;flex:none}
+.g .lab.t small{display:block;font-weight:400;color:var(--mut)}
+.g .past{background:light-dark(#fafbfc,#141d29)}
+.g .drop{cursor:pointer}.g .drop:hover{background:light-dark(#fff6ef,#231c17)}
+.av{display:block;width:100%;text-align:left;border:0;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card));border-radius:6px;padding:4px 7px;margin-bottom:4px;min-height:0;font-size:14px;line-height:1.3}
+.av b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.av>span:not(.tk):not(.tg):not(.no){display:block;color:var(--mut);font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av .tg{display:block;font-size:12px;font-weight:700;color:color-mix(in srgb,var(--c) 70%,var(--ink));white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av .no{display:block;font-size:12px;font-weight:700;color:#c62828;white-space:normal}
+.av.ok{opacity:.6}.av.ok b{text-decoration:line-through}
+.av .tk{float:right;color:var(--ok);font-weight:700}
+.sinasig{--c:#f26a1b}
+.g .hh[data-dia]{cursor:pointer}.g .hh[data-dia]:hover b{color:var(--fl)}
+.g .hoy[data-dia]:hover b{color:#fff}
+.sum{display:block;width:100%;height:100%;text-align:left;border:0;background:none;padding:6px;border-radius:8px;min-height:150px}
+.sum:hover{background:light-dark(#fff6ef,#231c17)}
+.sum .n{font:700 30px/1 'Barlow Condensed',sans-serif}
+.sum .n small{font:500 14px Barlow;color:var(--mut)}
+.sum ul{list-style:none;margin:8px 0 6px;padding:0;display:grid;gap:3px;font-size:14px}
+.sum li{display:flex;gap:6px;align-items:center}
+.sum li i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
+.sum li em{font-style:normal;margin-left:auto;font-weight:600}
+.sum .ver{font-size:13px;color:var(--fl);font-weight:600}
+.foot{font-size:14px;color:var(--mut);margin-top:8px}
+</style>
+<div class="main">
+<section>
+  <div class="wrap"><div class="g" id="grid"></div></div>
+  <p class="foot" id="resumen"></p>
+</section>
+
+<style>
+.side h2{font-size:22px;margin:0 0 8px}
+.phone{background:#111;border-radius:36px;padding:12px;box-shadow:0 12px 30px #0003}
+.scr{background:#f7f8fa;color:#13202e;border-radius:26px;overflow:hidden;min-height:500px;display:flex;flex-direction:column}
+.scr .ph{background:var(--blue);color:#fff;padding:14px 14px 8px}
+.scr .ph select{width:100%;min-height:40px;border-radius:8px;border:0;padding:0 8px;color:#13202e;font-size:16px}
+.ptabs{display:flex;gap:6px;overflow-x:auto;padding:8px 10px;background:#e6ecf3}
+.ptabs button{flex:none;min-height:36px;padding:0 10px;font-size:14px;background:#fff;border-color:#cfd8e2;color:#13202e}
+.ptabs button[aria-pressed=true]{background:var(--fl);border-color:var(--fl);color:#fff}
+.pl{padding:10px;display:grid;gap:8px;align-content:start;flex:1}
+.pa{background:#fff;border:1px solid #dde3ea;border-radius:12px;padding:10px;font-size:14px}
+.pa .tx{white-space:pre-line;margin:2px 0 0}
+.pa .tx::first-line{font-weight:700;font-size:16px}
+.pa .hr{font:700 18px 'Barlow Condensed',sans-serif;color:var(--blue)}
+.pa .bt{display:flex;gap:6px;margin-top:8px}
+.pa .bt button{min-height:40px;font-size:14px;background:#fff;color:#13202e;border-color:#cfd8e2;flex:1}
+.pa .bt .car{flex:0 0 52px;font-size:20px}
+.pa.done{background:#eef8f2;border-color:#b9e2c9}
+.ptg{font-size:12px;font-weight:700;color:#0b3d6e;margin-top:2px}
+.pacc{font-size:12px;color:#5b6b7c;margin-top:6px}
+.pa .accb{width:100%;min-height:40px;margin-top:6px;font-size:14px;background:#0b3d6e;border-color:#0b3d6e;color:#fff;font-weight:600}
+.pa .msg{font-size:12px;color:#0b3d6e;margin-top:4px}
+.ptabs .atr{background:#fde8e8;border-color:#f3b4b4;color:#b71c1c;font-weight:600}
+.ptabs .atr[aria-pressed=true]{background:#c62828;border-color:#c62828;color:#fff}
+.atrd{font-size:12px;font-weight:700;color:#c62828}
+.pa .bt .nob{color:#c62828;flex:0 0 auto}
+.pa .bt .env{background:#c62828;border-color:#c62828;color:#fff;font-weight:600}
+.nol{display:grid;gap:4px;font-size:13px;color:#5b6b7c;margin-top:6px}
+.nol input{min-height:42px;border:1px solid #cfd8e2;border-radius:8px;padding:0 8px;font-size:16px;color:#13202e;background:#fff}
+.pa .pend{font-size:12px;color:#8a5a00;margin-top:4px}
+.note{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:16px;font-size:15px}
+.note select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px;margin:6px 0 10px;font-size:16px}
+.note p{margin:0 0 8px;color:var(--mut)}
+</style>
+<aside class="side">
+  <h2 class="hd">Así lo ve el técnico</h2>
+  <div class="phone"><div class="scr">
+    <div class="ph"><div class="hd" style="font-size:20px">Certificados · Avisos</div><select id="ptec" aria-label="Técnico"></select></div>
+    <div class="ptabs" id="ptabs"></div>
+    <div class="pl" id="plist"></div>
+  </div></div>
+  <div class="note">
+    <b>«Realizado»: cuándo lo ve la oficina</b>
+    <select id="modo">
+      <option value="retraso">Automático, con unas horas de retraso</option>
+      <option value="dia">Todo junto al final del día</option>
+      <option value="mano">A mano: el técnico pulsa «Enviar a oficina»</option>
+    </select>
+    <p id="modotxt"></p>
+    <button id="sync">Simular: llega a la oficina</button>
+  </div>
+</aside>
+</div>
+
+<style>
+dialog{border:0;border-radius:16px;padding:0;width:min(560px,94vw);background:var(--card);color:var(--ink)}
+dialog::backdrop{background:#0008}
+form.f{max-height:92vh;overflow:auto;padding:18px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:10px 12px}
+.f h2{grid-column:1/-1;margin:0;font-size:26px}
+.f label{display:grid;gap:3px;font-size:14px;color:var(--mut)}
+.f .w{grid-column:1/-1}
+.f input,.f select,.f textarea{min-height:44px;border:1px solid var(--line);border-radius:10px;padding:8px 10px;background:var(--bg);font-size:16px;color:var(--ink)}
+.f textarea{min-height:190px;resize:vertical;line-height:1.4}
+.f .cl{font-size:14px;color:var(--mut)}.f .cl small{font-size:13px}
+.chips{display:flex;flex-wrap:wrap;gap:6px;margin-top:3px}
+.chips button{min-height:38px;padding:0 12px;font-size:15px;border-radius:99px;background:var(--bg)}
+.chips button[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.f .est{margin:0;font-size:15px;font-weight:600}.f .est:empty{display:none}
+#fcer{background:var(--ok);border-color:var(--ok);color:#fff;font-weight:600}
+.f .hint{grid-column:1/-1;font-size:13px;color:var(--mut);margin:-4px 0 0}
+.f .act{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:6px}
+.f .del{margin-right:auto;color:#c0392b}
+@media(max-width:520px){form.f{grid-template-columns:1fr 1fr}.f .tec{grid-column:1/-1}}
+</style>
+<dialog id="dlg"><form class="f" id="frm">
+  <h2 class="hd" id="ftit">Nuevo aviso</h2>
+  <label class="w">Aviso<textarea name="texto" required placeholder="Pega o escribe el aviso como en To Do: tipo, cliente, dirección, teléfonos, notas…"></textarea></label>
+  <p class="hint">La primera línea es la que se ve en la cuadrícula. La hora es opcional.</p>
+  <div class="w"><span class="cl">Empresa <small>(opcional)</small></span><div class="chips" id="femp"></div></div>
+  <div class="w" id="ftipow"><span class="cl">Tipo</span><div class="chips" id="ftipo"></div></div>
+  <label class="tec">Técnico<select name="tec"></select></label>
+  <label>Día<input name="fecha" type="date" required></label>
+  <label>Hora<input name="hora" type="time"></label>
+  <p class="w est" id="fest"></p>
+  <div class="act"><button type="button" class="del" id="fdel">Borrar</button><button type="button" id="fcer">Cerrar aviso</button><button type="button" id="fcan">Cancelar</button><button class="pri">Guardar</button></div>
+</form></dialog>
+
+<script>
+{
+const TECS=[['Oscar','#e4572e'],['Fran','#c2185b'],['Mateo','#3a6ea5'],['Rafa','#2a9d8f'],['Álvaro','#c99700'],['Mario','#7b5a3c'],['Pepe','#8e5bb5']];
+const EMP={Butanhogar:['Revisión caldera','Avería caldera'],Repsol:['Revisión caldera','Avería caldera','Revisión granel','Avería granel'],Redexis:['Alta','Baja','Corte','Reanudación','Inspección','Corrección de anomalías','Descarga GNL','Descarga GLP'],Otros:[]};
+const etiqueta=a=>a.emp?a.emp+(a.tipo?' · '+a.tipo:''):'';
+const COL=Object.fromEntries(TECS);COL['']='#f26a1b';
+const DN=['dom','lun','mar','mié','jue','vie','sáb'],MN=['enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+const HORAS=[8,9,10,11,12,13,14,15,16,17,18,19];
+const pad=n=>String(n).padStart(2,'0');
+const iso=d=>d.getFullYear()+'-'+pad(d.getMonth()+1)+'-'+pad(d.getDate());
+const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
+const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const hoy=new Date();hoy.setHours(0,0,0,0);const HOY=iso(hoy);
+const lunes=d=>add(d,-((d.getDay()+6)%7));
+const linea1=t=>t.split('\n').find(l=>l.trim())||'(sin texto)';
+const tel=t=>(t.match(/[6789]\d{2}[ .]?\d{2,3}[ .]?\d{2,3}[ .]?\d{0,3}/)||[''])[0];
+
+function muestra(){
+  // días laborables relativos a hoy (sin domingos)
+  const lab=n=>{let d=new Date(hoy),k=0;const s=Math.sign(n);while(k<Math.abs(n)){d=add(d,s);if(d.getDay()!==0)k++}return iso(d)};
+  let id=1;const a=(n,hora,tec,emp,tipo,texto,estado='pend')=>({id:id++,fecha:lab(n),hora,tec,emp,tipo,texto,estado,por:'Ángel'});
+  return[
+    a(-2,'09:00','Oscar','Butanhogar','Revisión caldera','Pedro Gil Navarro\nC/ Tinte 21, 1º A, Albacete\n600 111 220','ok'),
+    a(-2,'12:00','Rafa','Repsol','Avería caldera','Bar La Esquina\nPza. del Altozano 3\n600 111 221 Pepe','ok'),
+    a(-1,'10:00','Fran','Redexis','Inspección','Luisa Moreno\nC/ Gaona 25, 3º\n600 111 222','ok'),
+    a(-1,'16:30','Mateo','Otros','','Anular tubería gas cocina\nJosé Luis Moreno\nC/ Arquitecto Vandelvira 40, 5º\n600 111 223'),
+    {...a(-1,'12:30','Oscar','Butanhogar','Avería caldera','Ana Ruiz Soria\nC/ Herreros 3, 2º\n600 111 224','nohecho'),motivo:'No estaba en casa. Dice que mejor por la tarde.'},
+    a(0,'09:00','Oscar','Butanhogar','Revisión caldera','María Jesús López\nC/ Mayor 12, 3º B, Albacete\n600 111 201 / 600 111 202 (su hija Ana)\nCaldera Junkers en terraza. Llamar 15 min antes.'),
+    a(0,'11:30','Oscar','Butanhogar','Avería caldera','Caldera comunitaria no arranca\nComunidad Av. de España 45, portal 2\nPresidente Luis 600 111 203'),
+    a(0,'16:00','Oscar','Repsol','Revisión granel','Antonio Sánchez Ruiz\nC/ San Antón 8, Chinchilla\n600 111 204\nDepósito de propano en el patio.'),
+    a(0,'09:30','Rafa','Redexis','Alta','Carmen Díaz\nC/ Concepción 18\n600 111 205'),
+    a(0,'10:00','Mateo','Repsol','Revisión caldera','Rosa Martínez\nC/ Rosario 14, 2º C\n600 111 208'),
+    a(0,'13:00','Mario','Redexis','Descarga GNL','Planta de Hellín\nCisterna prevista sobre las 13:00'),
+    a(0,'17:00','Fran','Butanhogar','Revisión caldera','Pilar Navarro\nPaseo de la Libertad 5, 4º\n600 111 210'),
+    a(0,'','','','','Presupuesto cambio calentador por caldera\nJuan Pérez García\nC/ Feria 66, 2º D\n600 111 211\nSin técnico aún.'),
+    a(1,'09:00','Álvaro','Repsol','Avería granel','Isabel Ruiz\nC/ Iris 4\n600 111 212\nNo llega gas al calentador.'),
+    a(2,'09:00','Oscar','Redexis','Corrección de anomalías','Manuel Ortega\nC/ Marqués de Molins 9, 6º A\n600 111 213'),
+    a(2,'10:30','Rafa','Butanhogar','Avería caldera','No sale agua caliente\nLucía Herrero\nC/ Dionisio Guardiola 11\n600 111 214'),
+    a(2,'','Pepe','Redexis','Corte','C/ Muelle 7, bajo\nContador en fachada.'),
+    a(3,'09:30','Oscar','Redexis','Reanudación','Restaurante La Huerta\nCtra. de Valencia km 3\n600 111 215\nAntes de las 12.'),
+    a(3,'12:00','Fran','Butanhogar','Revisión caldera','Elena Castillo\nC/ Salamanca 2, 1º\n600 111 217'),
+    a(4,'10:00','Mateo','Redexis','Baja','Ramón Picazo\nC/ Pedro Coca 19\n600 111 218'),
+    a(4,'16:00','Pepe','Redexis','Descarga GLP','Polígono Campollano, calle B 12\n600 111 219'),
+  ];
+}
+let st;try{st=JSON.parse(localStorage.getItem('avisos-demo5'))}catch(e){}
+if(!st||!Array.isArray(st.avisos))st={avisos:muestra(),sem:0,vista:'dias',ver:TECS.map(t=>t[0]).concat(''),ptec:'Oscar',pdia:HOY,modo:'retraso'};
+const save=()=>{try{localStorage.setItem('avisos-demo5',JSON.stringify(st))}catch(e){}};
+const $=id=>document.getElementById(id);
+let editId=null,fEmp='',fTipo='';
+function chips(){
+  $('femp').innerHTML=['',...Object.keys(EMP)].map(k=>`<button type="button" data-e="${k}" aria-pressed="${k===fEmp}">${k||'Sin etiqueta'}</button>`).join('');
+  const t=EMP[fEmp]||[];$('ftipow').style.display=t.length?'':'none';
+  $('ftipo').innerHTML=t.map(k=>`<button type="button" data-t="${k}" aria-pressed="${k===fTipo}">${k}</button>`).join('');
+}
+
+const semana=()=>{const l=add(lunes(hoy),7*st.sem);return[0,1,2,3,4,5].map(i=>iso(add(l,i)))};
+const ord=(x,y)=>(x.hora||'00').localeCompare(y.hora||'00');
+function card(a){
+  const t=linea1(a.texto),ok=a.estado==='ok',no=a.estado==='nohecho';
+  return`<button class="av${ok?' ok':''}" style="--c:${COL[a.tec]}" data-id="${a.id}">${ok?'<span class="tk">✓</span>':''}${no?`<span class="no">✗ No hecho: ${esc(a.motivo||'')}</span>`:''}${a.emp?`<span class="tg">${esc(etiqueta(a))}</span>`:''}<b>${esc(t)}</b><span>${esc(a.hora||'sin hora')}${a.tec?' · '+esc(a.tec):' · sin asignar'}${tel(a.texto)?' · '+esc(tel(a.texto)):''}</span></button>`;
+}
+function head(d){const x=parse(d);return`<div class="hh${d===HOY?' hoy':''}" data-dia="${d}" title="Ver el día">${DN[x.getDay()]} <b>${x.getDate()}</b></div>`}
+const enHora=(a,H)=>{if(!a.hora)return false;const k=+a.hora.slice(0,2);return k===H||(H===8&&k<8)||(H===19&&k>19)};
+const DL=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
+function renderGrid(){
+  const S=semana(),vis=st.avisos.filter(a=>a.estado!=='cerrado'&&S.includes(a.fecha)&&st.ver.includes(a.tec));
+  const g=$('grid'),pasado=d=>d<HOY?' past':'';
+  const l0=parse(S[0]),l5=parse(S[5]);
+  $('semana').textContent=`${l0.getDate()} ${l0.getMonth()!==l5.getMonth()?MN[l0.getMonth()]+' ':''}– ${l5.getDate()} de ${MN[l5.getMonth()]} de ${l5.getFullYear()}`;
+  let h='';
+  if(st.vista==='dia'){
+    if(!S.includes(st.dia))st.dia=S.includes(HOY)?HOY:S[0];
+    const x=parse(st.dia),dv=vis.filter(a=>a.fecha===st.dia);
+    $('semana').textContent=`${DL[x.getDay()]} ${x.getDate()} de ${MN[x.getMonth()]}`.replace(/^./,c=>c.toUpperCase());
+    const cols=[...(dv.some(a=>!a.tec)?['']:[]),...TECS.map(t=>t[0]).filter(t=>st.ver.includes(t))];
+    g.style.gridTemplateColumns=`56px repeat(${cols.length},minmax(150px,1fr))`;
+    h='<div class="hh lab"></div>'+cols.map(t=>{const n=dv.filter(a=>a.tec===t).length;return`<div class="hh" style="border-top:4px solid ${COL[t]}"><b>${t||'Sin asignar'}</b><br>${n} aviso${n===1?'':'s'}</div>`}).join('');
+    h+='<div class="lab">Sin hora</div>'+cols.map(t=>`<div class="drop${pasado(st.dia)}" data-f="${st.dia}" data-h="" data-t="${t}">${dv.filter(a=>a.tec===t&&!a.hora).map(card).join('')}</div>`).join('');
+    for(const H of HORAS)h+=`<div class="lab">${H}:00</div>`+cols.map(t=>`<div class="drop${pasado(st.dia)}" data-f="${st.dia}" data-h="${pad(H)}:00" data-t="${t}">${dv.filter(a=>a.tec===t&&enHora(a,H)).sort(ord).map(card).join('')}</div>`).join('');
+  }else if(st.vista==='dias'){
+    g.style.gridTemplateColumns='repeat(6,minmax(0,1fr))';
+    h=S.map(head).join('');
+    h+=S.map(d=>{const dv=vis.filter(a=>a.fecha===d),ok=dv.filter(a=>a.estado==='ok').length;
+      const filas=[...TECS.map(t=>t[0]),''].map(t=>[t,dv.filter(a=>a.tec===t).length]).filter(r=>r[1]);
+      return`<div class="${pasado(d).trim()}"><button class="sum" data-dia="${d}"><div class="n">${dv.length} <small>aviso${dv.length===1?'':'s'}${ok?' · '+ok+' ✓':''}</small></div><ul>${filas.map(([t,n])=>`<li style="--c:${COL[t]}"><i></i>${t||'Sin asignar'}<em>${n}</em></li>`).join('')}</ul><span class="ver">Ver el día ›</span></button></div>`}).join('');
+  }else{
+    g.style.gridTemplateColumns='140px repeat(6,minmax(0,1fr))';
+    h='<div class="hh lab"></div>'+S.map(head).join('');
+    const filas=[...(vis.some(a=>!a.tec)?['']:[]),...TECS.map(t=>t[0]).filter(t=>st.ver.includes(t))];
+    for(const t of filas){
+      const n=vis.filter(a=>a.tec===t).length;
+      h+=`<div class="lab t" style="--c:${COL[t]}"><i></i><div>${t||'Sin asignar'}<small>${n} avisos</small></div></div>`+S.map(d=>`<div class="drop${pasado(d)}" data-f="${d}" data-t="${t}">${vis.filter(a=>a.fecha===d&&a.tec===t).sort(ord).map(card).join('')}</div>`).join('');
+    }
+  }
+  g.innerHTML=h;
+  const ok=vis.filter(a=>a.estado==='ok').length;
+  const ayuda={dias:'Pulsa un día para verlo entero, con una columna por técnico.',tecs:'Pulsa un hueco vacío para meter un aviso ahí, o un aviso para editarlo.',dia:'Pulsa un hueco vacío para meter un aviso con ese técnico y esa hora, o un aviso para editarlo.'}[st.vista];
+  const nh=vis.filter(a=>a.estado==='nohecho').length,ce=st.avisos.filter(a=>a.estado==='cerrado').length;
+  $('resumen').textContent=`${vis.length} avisos esta semana · ${ok} realizados por cerrar · ${nh} no hechos para volver a citar · ${ce} cerrados en el archivo. ${ayuda}`;
+}
+function renderLeg(){
+  $('leg').innerHTML=TECS.map(([t,c])=>`<button style="--c:${c}" data-t="${t}" aria-pressed="${st.ver.includes(t)}"><i></i>${t}</button>`).join('')+`<button style="--c:#f26a1b" data-t="" aria-pressed="${st.ver.includes('')}"><i></i>Sin asignar</button>`;
+  document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.vista));
+}
+function accion(a){
+  if(a.emp==='Repsol')return'<div class="pacc">Se cierra en Field Service, como ahora.</div>';
+  if(a.emp==='Redexis')return'<div class="pacc">Se cierra en WorkTracks, como ahora.</div>';
+  let b;
+  if(a.emp==='Butanhogar'&&/Revisión/.test(a.tipo))b=['Hacer certificado','certificado'];
+  else if(a.emp==='Butanhogar')b=['Hacer parte','parte'];
+  else b=['Certificado, parte o nada…','Aquí el técnico elige si hace certificado, parte o solo lo marca realizado.'];
+  if(b[0]==='Certificado, parte o nada…')return`<div class="pacc">Si hace certificado o parte, se elige aquí; si no, solo «Realizado».</div>`;
+  return`<button class="accb" data-acc="${a.id}" data-msg="${esc(b[1])}">${b[0]}</button>`;
+}
+function renderPhone(){
+  const P=[];for(let d=new Date(hoy);P.length<6;d=add(d,1))if(d.getDay()!==0)P.push(iso(d));
+  const atr=st.avisos.filter(a=>a.tec===st.ptec&&a.fecha<HOY&&a.estado==='pend');
+  if(st.pdia!=='atr'&&!P.includes(st.pdia)||st.pdia==='atr'&&!atr.length)st.pdia=P[0];
+  $('ptec').innerHTML=TECS.map(([t])=>`<option ${t===st.ptec?'selected':''}>${t}</option>`).join('');
+  $('ptabs').innerHTML=(atr.length?`<button class="atr" aria-pressed="${st.pdia==='atr'}" data-d="atr">Atrasados ${atr.length}</button>`:'')+P.map(d=>{const x=parse(d);return`<button aria-pressed="${d===st.pdia}" data-d="${d}">${d===HOY?'Hoy':DN[x.getDay()]+' '+x.getDate()}</button>`}).join('');
+  const l=(st.pdia==='atr'?atr:st.avisos.filter(a=>a.tec===st.ptec&&a.fecha===st.pdia&&a.estado!=='cerrado'&&a.estado!=='nohecho')).sort((x,y)=>((x.estado!=='pend')-(y.estado!=='pend'))||ord(x,y));
+  $('plist').innerHTML=l.map(a=>{const h=a.estado!=='pend';
+    if(st.noId===a.id)return`<div class="pa"><b>${esc(linea1(a.texto))}</b><label class="nol">¿Por qué no se ha hecho?<input id="motivo" placeholder="No estaba, falta pieza…"></label><div class="bt"><button data-nocan="1">Cancelar</button><button class="env" data-noenv="${a.id}">Enviar a la oficina</button></div></div>`;
+    return`<div class="pa${h?' done':''}">${st.pdia==='atr'?`<div class="atrd">Era para el ${parse(a.fecha).getDate()}/${parse(a.fecha).getMonth()+1}</div>`:''}${a.hora?`<div class="hr">${esc(a.hora)}</div>`:''}${a.emp?`<div class="ptg">${esc(etiqueta(a))}</div>`:''}<p class="tx">${esc(a.texto.trim())}</p>${a.flash?`<div class="msg">Muestra: ${a.flash==='certificado'?'certificado':'parte'} enviado al cliente → el aviso se ha marcado solo como realizado.</div>`:''}${a.estado==='cola'?'<div class="pend">Realizado · aún no ha llegado a la oficina</div>':''}<div class="bt"><button class="car" data-car="${a.id}" aria-label="Ir con el coche">🚗</button><button data-hecho="${a.id}">${h?'✓ Realizado · deshacer':'Realizado'}</button>${h?'':`<button class="nob" data-no="${a.id}">No hecho</button>`}</div>${h?'':accion(a)}</div>`}).join('')||'<div style="padding:20px;color:#5b6b7c;text-align:center">Sin avisos este día</div>';
+}
+const TXT={retraso:'El técnico marca «Realizado» en su móvil y la oficina lo ve unas horas después, sin la hora a la que se marcó.',dia:'Todo lo realizado durante el día llega a la oficina de golpe por la noche, sin horas.',mano:'Nada llega solo: el técnico pulsa «Enviar a oficina» cuando quiere (por ejemplo, al acabar la jornada).'};
+function renderModo(){$('modo').value=st.modo;$('modotxt').textContent=TXT[st.modo]+' Para la muestra, el botón de abajo hace que llegue ya.'}
+function all(){renderLeg();renderGrid();renderPhone();renderModo();save()}
+
+function abrir(a,pre={}){
+  const f=$('frm');editId=a?a.id:null;$('ftit').textContent=a?'Editar aviso':'Nuevo aviso';$('fdel').style.display=a?'':'none';
+  f.tec.innerHTML='<option value="">Sin asignar</option>'+TECS.map(([t])=>`<option>${t}</option>`).join('');
+  const S=semana(),v=a||{texto:'',tec:pre.t??'',fecha:pre.f||(S.includes(HOY)?HOY:S[0]),hora:pre.h||''};
+  f.texto.value=v.texto;f.tec.value=v.tec;f.fecha.value=v.fecha;f.hora.value=v.hora;
+  fEmp=v.emp||'';fTipo=v.tipo||'';chips();
+  const E={pend:'',cola:'',ok:'✓ Realizado por el técnico. Revísalo y ciérralo para que pase al archivo.',nohecho:'✗ No hecho: '+(a&&a.motivo||'')+'. Cámbiale el día o el técnico y guarda para volver a citarlo.'};
+  $('fest').textContent=a?E[a.estado]||'':'';$('fest').style.color=a&&a.estado==='nohecho'?'#c62828':'var(--ok)';
+  $('fcer').style.display=a&&a.estado==='ok'?'':'none';
+  $('dlg').showModal();f.texto.focus();
+}
+$('frm').addEventListener('submit',e=>{
+  e.preventDefault();const f=e.target,o={texto:f.texto.value.trim(),tec:f.tec.value,fecha:f.fecha.value,hora:f.hora.value,emp:fEmp,tipo:(EMP[fEmp]||[]).includes(fTipo)?fTipo:''};
+  if(editId){const a=st.avisos.find(x=>x.id===editId);if(a.estado==='nohecho'&&(a.fecha!==o.fecha||a.tec!==o.tec||a.hora!==o.hora)){o.estado='pend';o.motivo=''}Object.assign(a,o)}
+  else st.avisos.push({...o,id:Math.max(0,...st.avisos.map(a=>a.id))+1,estado:'pend',por:$('who').value});
+  const l=lunes(parse(o.fecha)),l0=lunes(hoy);st.sem=Math.round((l-l0)/6048e5);
+  if(!st.ver.includes(o.tec))st.ver.push(o.tec);
+  $('dlg').close();all();
+});
+$('femp').onclick=e=>{const b=e.target.closest('[data-e]');if(b){fEmp=b.dataset.e;if(!(EMP[fEmp]||[]).includes(fTipo))fTipo='';chips()}};
+$('ftipo').onclick=e=>{const b=e.target.closest('[data-t]');if(b){fTipo=fTipo===b.dataset.t?'':b.dataset.t;chips()}};
+$('fcan').onclick=()=>$('dlg').close();
+$('fcer').onclick=()=>{st.avisos.find(a=>a.id===editId).estado='cerrado';$('dlg').close();all()};
+$('fdel').onclick=()=>{st.avisos=st.avisos.filter(a=>a.id!==editId);$('dlg').close();all()};
+$('nuevo').onclick=()=>abrir(null);
+$('grid').onclick=e=>{
+  const b=e.target.closest('[data-id]');if(b)return abrir(st.avisos.find(a=>a.id==b.dataset.id));
+  const dd=e.target.closest('[data-dia]');if(dd){st.dia=dd.dataset.dia;st.pdia=st.dia;st.vista='dia';return all()}
+  const c=e.target.closest('.drop');if(c)abrir(null,{f:c.dataset.f,h:c.dataset.h,t:c.dataset.t});
+};
+const mover=n=>{
+  if(st.vista!=='dia'){st.sem+=n;return all()}
+  let d=parse(st.dia);do{d=add(d,n)}while(d.getDay()===0);
+  st.dia=iso(d);st.pdia=st.dia;st.sem=Math.round((lunes(d)-lunes(hoy))/6048e5);all();
+};
+$('prev').onclick=()=>mover(-1);$('next').onclick=()=>mover(1);
+$('hoyb').onclick=()=>{st.sem=0;st.dia=HOY;st.pdia=HOY;all()};
+document.querySelector('.seg').onclick=e=>{const b=e.target.closest('[data-v]');if(b){st.vista=b.dataset.v;all()}};
+$('leg').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;st.ver=st.ver.includes(t)?st.ver.filter(x=>x!==t):[...st.ver,t];all()};
+$('ptec').onchange=e=>{st.ptec=e.target.value;all()};
+$('ptabs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){st.pdia=b.dataset.d;all()}};
+$('plist').onclick=e=>{
+  const h=e.target.closest('[data-hecho]');if(h){const a=st.avisos.find(x=>x.id==h.dataset.hecho);a.estado=a.estado==='pend'?'cola':'pend';return all()}
+  const n=e.target.closest('[data-no]');if(n){st.noId=+n.dataset.no;all();const i=$('motivo');if(i)i.focus();return}
+  if(e.target.closest('[data-nocan]')){st.noId=null;return all()}
+  const ne=e.target.closest('[data-noenv]');if(ne){const a=st.avisos.find(x=>x.id==ne.dataset.noenv);a.estado='nohecho';a.motivo=$('motivo').value.trim()||'Sin motivo';st.noId=null;return all()}
+  const m=e.target.closest('[data-acc]');if(m){const a=st.avisos.find(x=>x.id==m.dataset.acc);a.estado='cola';a.flash=m.dataset.msg;return all()}
+  const c=e.target.closest('[data-car]');if(c){c.textContent='✓';setTimeout(()=>{c.textContent='🚗'},900)}
+};
+$('modo').onchange=e=>{st.modo=e.target.value;all()};
+$('sync').onclick=()=>{st.avisos.forEach(a=>{if(a.estado==='cola')a.estado='ok'});all()};
+all();
+}
+</script>
+</body>
+</html>
