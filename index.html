@@ -82,7 +82,7 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 .g .lab.t i{width:10px;height:10px;border-radius:50%;background:var(--c);margin-top:7px;flex:none}
 .g .lab.t small{display:block;font-weight:400;color:var(--mut)}
 .g .past{background:light-dark(#fafbfc,#141d29)}
-.g .drop{cursor:pointer}.g .drop.sobre{background:light-dark(#ffe3cf,#3a2617)!important;outline:2px dashed var(--fl);outline-offset:-3px}
+.g .drop{cursor:pointer;padding-bottom:18px!important}.g .drop.sobre{background:light-dark(#ffe3cf,#3a2617)!important;outline:2px dashed var(--fl);outline-offset:-3px}
 .av[draggable=true]{cursor:grab}.g .drop:hover{background:light-dark(#fff6ef,#231c17)}
 .av{display:block;width:100%;text-align:left;border:0;border-left:4px solid var(--c);background:color-mix(in srgb,var(--c) 14%,var(--card));border-radius:6px;padding:4px 7px;margin-bottom:4px;min-height:0;font-size:14px;line-height:1.3}
 .av b{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
@@ -128,7 +128,9 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 .pa .bt{display:flex;gap:6px;margin-top:8px}
 .pa .bt button{min-height:40px;font-size:14px;background:#fff;color:#13202e;border-color:#cfd8e2;flex:1}
 .pa .bt .car{flex:0 0 52px;font-size:20px}
-.pa.done{background:#eef8f2;border-color:#b9e2c9}
+.pa.done{background:#eceff3;border-color:#cfd6de;color:#5b6b7c}
+.pa.done .hr,.pa.done .ptg{color:#5b6b7c}
+.pa .hecho{font-weight:700;color:#1d7a46;font-size:14px}
 .ptg{font-size:12px;font-weight:700;color:#0b3d6e;margin-top:2px}
 .pacc{font-size:12px;color:#5b6b7c;margin-top:6px}
 .pa .accb{width:100%;min-height:40px;margin-top:6px;font-size:14px;background:#0b3d6e;border-color:#0b3d6e;color:#fff;font-weight:600}
@@ -188,7 +190,7 @@ form.f{max-height:92vh;overflow:auto;padding:18px;display:grid;grid-template-col
 <dialog id="dclave"><form class="f" id="fclave" style="grid-template-columns:1fr">
   <h2 class="hd">Entrar en Avisos</h2>
   <label>¿Quién eres?<select id="cwho"><option>Ángel</option><option>Carlos</option><option>Mónica</option></select></label>
-  <label>Clave<input id="cclave" type="password" autocomplete="current-password" required></label>
+  <label>Clave<span style="display:flex;gap:6px"><input id="cclave" type="password" autocomplete="current-password" required style="flex:1"><button type="button" id="cver" aria-pressed="false">Ver</button></span></label>
   <p class="hint" id="cerr" style="color:#c62828;font-weight:600"></p>
   <div class="act"><button class="pri">Entrar</button></div>
 </form></dialog>
@@ -219,6 +221,8 @@ const parse=s=>{const[a,b,c]=s.split('-').map(Number);return new Date(a,b-1,c)};
 const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hoy=new Date();hoy.setHours(0,0,0,0);const HOY=iso(hoy);
+// Día de trabajo de referencia: hoy, o el lunes si hoy es domingo
+const ref=hoy.getDay()===0?add(hoy,1):new Date(hoy);const REF=iso(ref);
 const lunes=d=>add(d,-((d.getDay()+6)%7));
 const linea1=t=>t.split('\n').find(l=>l.trim())||'(sin texto)';
 const tel=t=>(t.match(/[6789]\d{2}[ .]?\d{2,3}[ .]?\d{2,3}[ .]?\d{0,3}/)||[''])[0];
@@ -258,6 +262,8 @@ const CLAVE_ST=REMOTO?'avisos-ui':'avisos-demo5';
 let st;try{st=JSON.parse(localStorage.getItem(CLAVE_ST))}catch(e){}
 if(REMOTO&&st)st.avisos=[];
 if(!st||!Array.isArray(st.avisos))st={avisos:REMOTO?[]:muestra(),sem:0,vista:'dias',ver:TECS.map(t=>t[0]).concat(''),ptec:'Oscar',pdia:HOY,modo:'retraso'};
+// Al abrir la página se empieza siempre en la semana y el día de hoy
+st.sem=0;st.dia=REF;st.pdia=REF;st.noId=null;
 const save=()=>{
   try{localStorage.setItem(CLAVE_ST,JSON.stringify(REMOTO?{...st,avisos:[]}:st))}catch(e){}
   if(REMOTO)subir();
@@ -318,13 +324,20 @@ function chips(){
   $('ftipo').innerHTML=t.map(k=>`<button type="button" data-t="${k}" aria-pressed="${k===fTipo}">${k}</button>`).join('');
 }
 
-const semana=()=>{const l=add(lunes(hoy),7*st.sem);return[0,1,2,3,4,5].map(i=>iso(add(l,i)))};
+const semana=()=>{const l=add(lunes(ref),7*st.sem);return[0,1,2,3,4,5].map(i=>iso(add(l,i)))};
 const ord=(x,y)=>(x.hora||'00').localeCompare(y.hora||'00');
 function card(a){
   const t=linea1(a.texto),ok=a.estado==='ok',no=a.estado==='nohecho';
   return`<button class="av${ok?' ok':''}" style="--c:${COL[a.tec]}" data-id="${a.id}" draggable="${st.vista!=='dias'}">${ok?'<span class="tk">✓</span>':''}${no?`<span class="no">✗ No hecho: ${esc(a.motivo||'')}</span>`:''}${a.emp?`<span class="tg">${esc(etiqueta(a))}</span>`:''}<b>${esc(t)}</b><span>${esc(a.hora||'sin hora')}${a.tec?' · '+esc(a.tec):' · sin asignar'}${tel(a.texto)?' · '+esc(tel(a.texto)):''}</span></button>`;
 }
 function head(d){const x=parse(d);return`<div class="hh${d===HOY?' hoy':''}" data-dia="${d}" title="Ver el día">${DN[x.getDay()]} <b>${x.getDate()}</b></div>`}
+// Primera media hora libre (HH:00 o HH:30) de ese técnico ese día
+function hueco(tec,fecha,h,sin){
+  if(!h)return'';const H=h.slice(0,2);
+  const oc=st.avisos.filter(a=>a.id!==sin&&a.tec===tec&&a.fecha===fecha&&a.hora&&a.hora.slice(0,2)===H).map(a=>a.hora);
+  for(const m of['00','30'])if(!oc.includes(H+':'+m))return H+':'+m;
+  return H+':00';
+}
 const enHora=(a,H)=>{if(!a.hora)return false;const k=+a.hora.slice(0,2);return k===H||(H===8&&k<8)||(H===19&&k>19)};
 const DL=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 function renderGrid(){
@@ -334,7 +347,7 @@ function renderGrid(){
   $('semana').textContent=`${l0.getDate()} ${l0.getMonth()!==l5.getMonth()?MN[l0.getMonth()]+' ':''}– ${l5.getDate()} de ${MN[l5.getMonth()]} de ${l5.getFullYear()}`;
   let h='';
   if(st.vista==='dia'){
-    if(!S.includes(st.dia))st.dia=S.includes(HOY)?HOY:S[0];
+    if(!S.includes(st.dia))st.dia=S.includes(REF)?REF:S[0];
     const x=parse(st.dia),dv=vis.filter(a=>a.fecha===st.dia);
     $('semana').textContent=`${DL[x.getDay()]} ${x.getDate()} de ${MN[x.getMonth()]}`.replace(/^./,c=>c.toUpperCase());
     const cols=[...(dv.some(a=>!a.tec)?['']:[]),...TECS.map(t=>t[0]).filter(t=>st.ver.includes(t))];
@@ -378,15 +391,15 @@ function accion(a){
   return`<button class="accb" data-acc="${a.id}" data-msg="${esc(b[1])}">${b[0]}</button>`;
 }
 function renderPhone(){
-  const P=[];for(let d=new Date(hoy);P.length<6;d=add(d,1))if(d.getDay()!==0)P.push(iso(d));
-  const atr=st.avisos.filter(a=>a.tec===st.ptec&&a.fecha<HOY&&a.estado==='pend');
+  const P=[];for(let d=new Date(ref);P.length<6;d=add(d,1))if(d.getDay()!==0)P.push(iso(d));
+  const atr=st.avisos.filter(a=>a.tec===st.ptec&&a.fecha<HOY&&(a.estado==='pend'||a.estado==='cola'));const nAtr=atr.filter(a=>a.estado==='pend').length;
   if(st.pdia!=='atr'&&!P.includes(st.pdia)||st.pdia==='atr'&&!atr.length)st.pdia=P[0];
   $('ptec').innerHTML=TECS.map(([t])=>`<option ${t===st.ptec?'selected':''}>${t}</option>`).join('');
-  $('ptabs').innerHTML=(atr.length?`<button class="atr" aria-pressed="${st.pdia==='atr'}" data-d="atr">Atrasados ${atr.length}</button>`:'')+P.map(d=>{const x=parse(d);return`<button aria-pressed="${d===st.pdia}" data-d="${d}">${d===HOY?'Hoy':DN[x.getDay()]+' '+x.getDate()}</button>`}).join('');
+  $('ptabs').innerHTML=(atr.length?`<button class="atr" aria-pressed="${st.pdia==='atr'}" data-d="atr">Atrasados${nAtr?' '+nAtr:''}</button>`:'')+P.map(d=>{const x=parse(d);return`<button aria-pressed="${d===st.pdia}" data-d="${d}">${d===HOY?'Hoy':DN[x.getDay()]+' '+x.getDate()}</button>`}).join('');
   const l=(st.pdia==='atr'?atr:st.avisos.filter(a=>a.tec===st.ptec&&a.fecha===st.pdia&&a.estado!=='cerrado'&&a.estado!=='nohecho')).sort((x,y)=>((x.estado!=='pend')-(y.estado!=='pend'))||ord(x,y));
   $('plist').innerHTML=l.map(a=>{const h=a.estado!=='pend';
     if(st.noId===a.id)return`<div class="pa"><b>${esc(linea1(a.texto))}</b><label class="nol">¿Por qué no se ha hecho?<input id="motivo" placeholder="No estaba, falta pieza…"></label><div class="bt"><button data-nocan="1">Cancelar</button><button class="env" data-noenv="${a.id}">Enviar a la oficina</button></div></div>`;
-    return`<div class="pa${h?' done':''}">${st.pdia==='atr'?`<div class="atrd">Era para el ${parse(a.fecha).getDate()}/${parse(a.fecha).getMonth()+1}</div>`:''}${a.hora?`<div class="hr">${esc(a.hora)}</div>`:''}${a.emp?`<div class="ptg">${esc(etiqueta(a))}</div>`:''}<p class="tx">${esc(a.texto.trim())}</p>${a.flash?`<div class="msg">Muestra: ${a.flash==='certificado'?'certificado':'parte'} enviado al cliente → el aviso se ha marcado solo como realizado.</div>`:''}${a.estado==='cola'?'<div class="pend">Realizado · aún no ha llegado a la oficina</div>':''}<div class="bt"><button class="car" data-car="${a.id}" aria-label="Ir con el coche">🚗</button><button data-hecho="${a.id}">${h?'✓ Realizado · deshacer':'Realizado'}</button>${h?'':`<button class="nob" data-no="${a.id}">No hecho</button>`}</div>${h?'':accion(a)}</div>`}).join('')||'<div style="padding:20px;color:#5b6b7c;text-align:center">Sin avisos este día</div>';
+    return`<div class="pa${h?' done':''}">${h?'<div class="hecho">✓ Realizado</div>':''}${st.pdia==='atr'?`<div class="atrd">Era para el ${parse(a.fecha).getDate()}/${parse(a.fecha).getMonth()+1}</div>`:''}${a.hora?`<div class="hr">${esc(a.hora)}</div>`:''}${a.emp?`<div class="ptg">${esc(etiqueta(a))}</div>`:''}<p class="tx">${esc(a.texto.trim())}</p>${a.flash?`<div class="msg">Muestra: ${a.flash==='certificado'?'certificado':'parte'} enviado al cliente → el aviso se ha marcado solo como realizado.</div>`:''}${a.estado==='cola'?'<div class="pend">Realizado · aún no ha llegado a la oficina</div>':''}<div class="bt"><button class="car" data-car="${a.id}" aria-label="Ir con el coche">🚗</button><button data-hecho="${a.id}">${h?'✓ Realizado · deshacer':'Realizado'}</button>${h?'':`<button class="nob" data-no="${a.id}">No hecho</button>`}</div>${h?'':accion(a)}</div>`}).join('')||'<div style="padding:20px;color:#5b6b7c;text-align:center">Sin avisos este día</div>';
 }
 const TXT={retraso:'El técnico marca «Realizado» en su móvil y la oficina lo ve unas horas después, sin la hora a la que se marcó.',dia:'Todo lo realizado durante el día llega a la oficina de golpe por la noche, sin horas.',mano:'Nada llega solo: el técnico pulsa «Enviar a oficina» cuando quiere (por ejemplo, al acabar la jornada).'};
 function renderModo(){$('modo').value=st.modo;$('modotxt').textContent=TXT[st.modo]+' Para la muestra, el botón de abajo hace que llegue ya.'}
@@ -395,7 +408,7 @@ function all(){renderLeg();renderGrid();renderPhone();renderModo();save()}
 function abrir(a,pre={}){
   const f=$('frm');editId=a?a.id:null;$('ftit').textContent=a?'Editar aviso':'Nuevo aviso';$('fdel').style.display=a?'':'none';
   f.tec.innerHTML='<option value="">Sin asignar</option>'+TECS.map(([t])=>`<option>${t}</option>`).join('');
-  const S=semana(),v=a||{texto:'',tec:pre.t??'',fecha:pre.f||(S.includes(HOY)?HOY:S[0]),hora:pre.h||''};
+  const S=semana(),v=a||{texto:'',tec:pre.t??'',fecha:pre.f||(st.vista==='dia'?st.dia:(S.includes(REF)?REF:S[0])),hora:pre.h?hueco(pre.t??'',pre.f,pre.h):''};
   f.texto.value=v.texto;f.tec.value=v.tec;f.fecha.value=v.fecha;f.hora.value=v.hora;
   fEmp=v.emp||'';fTipo=v.tipo||'';chips();
   const E={pend:'',cola:'',ok:'✓ Realizado por el técnico. Revísalo y ciérralo para que pase al archivo.',nohecho:'✗ No hecho: '+(a&&a.motivo||'')+'. Cámbiale el día o el técnico y guarda para volver a citarlo.'};
@@ -407,7 +420,7 @@ $('frm').addEventListener('submit',e=>{
   e.preventDefault();const f=e.target,o={texto:f.texto.value.trim(),tec:f.tec.value,fecha:f.fecha.value,hora:f.hora.value,emp:fEmp,tipo:(EMP[fEmp]||[]).includes(fTipo)?fTipo:''};
   if(editId){const a=st.avisos.find(x=>x.id===editId);if(a.estado==='nohecho'&&(a.fecha!==o.fecha||a.tec!==o.tec||a.hora!==o.hora)){o.estado='pend';o.motivo=''}Object.assign(a,o)}
   else st.avisos.push({...o,id:Date.now()*1000+Math.floor(Math.random()*1000),estado:'pend',por:$('who').value});
-  const l=lunes(parse(o.fecha)),l0=lunes(hoy);st.sem=Math.round((l-l0)/6048e5);
+  const l=lunes(parse(o.fecha)),l0=lunes(ref);st.sem=Math.round((l-l0)/6048e5);
   if(!st.ver.includes(o.tec))st.ver.push(o.tec);
   $('dlg').close();all();
 });
@@ -426,7 +439,7 @@ $('grid').onclick=e=>{
 const mover=n=>{
   if(st.vista!=='dia'){st.sem+=n;return all()}
   let d=parse(st.dia);do{d=add(d,n)}while(d.getDay()===0);
-  st.dia=iso(d);st.pdia=st.dia;st.sem=Math.round((lunes(d)-lunes(hoy))/6048e5);all();
+  st.dia=iso(d);st.pdia=st.dia;st.sem=Math.round((lunes(d)-lunes(ref))/6048e5);all();
 };
 // Arrastrar y soltar avisos entre técnicos y horas
 let arr=null;
@@ -440,13 +453,14 @@ $('grid').addEventListener('drop',e=>{
   const antes=a.tec+a.fecha+a.hora;
   if(c.dataset.t!==undefined)a.tec=c.dataset.t;
   if(c.dataset.f)a.fecha=c.dataset.f;
-  if(c.dataset.h!==undefined&&c.dataset.h!==(a.hora?a.hora.slice(0,2)+':00':''))a.hora=c.dataset.h;
+  if(c.dataset.h!==undefined&&c.dataset.h!==(a.hora?a.hora.slice(0,2)+':00':''))a.hora=c.dataset.h?hueco(a.tec,a.fecha,c.dataset.h,a.id):'';
+  else if(a.hora&&st.avisos.some(x=>x.id!==a.id&&x.tec===a.tec&&x.fecha===a.fecha&&x.hora===a.hora))a.hora=hueco(a.tec,a.fecha,a.hora,a.id);
   if(a.estado==='nohecho'&&antes!==a.tec+a.fecha+a.hora){a.estado='pend';a.motivo=''}
   if(a.tec&&!st.ver.includes(a.tec))st.ver.push(a.tec);
   all();
 });
 $('prev').onclick=()=>mover(-1);$('next').onclick=()=>mover(1);
-$('hoyb').onclick=()=>{st.sem=0;st.dia=HOY;st.pdia=HOY;all()};
+$('hoyb').onclick=()=>{st.sem=0;st.dia=REF;st.pdia=REF;all()};
 document.querySelector('.seg').onclick=e=>{const b=e.target.closest('[data-v]');if(b){st.vista=b.dataset.v;all()}};
 $('leg').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;st.ver=st.ver.includes(t)?st.ver.filter(x=>x!==t):[...st.ver,t];all()};
 $('ptec').onchange=e=>{st.ptec=e.target.value;all()};
@@ -465,6 +479,7 @@ $('sync').onclick=()=>{st.avisos.forEach(a=>{if(a.estado==='cola')a.estado='ok'}
 try{const w=localStorage.getItem('avisos-quien');if(w)$('who').value=w}catch(e){}
 $('who').onchange=()=>{try{localStorage.setItem('avisos-quien',$('who').value)}catch(e){}};
 $('dclave').addEventListener('cancel',e=>e.preventDefault());
+$('cver').onclick=()=>{const i=$('cclave'),v=i.type==='password';i.type=v?'text':'password';$('cver').textContent=v?'Ocultar':'Ver';$('cver').setAttribute('aria-pressed',v)};
 $('fclave').addEventListener('submit',e=>{
   e.preventDefault();clave=$('cclave').value.trim();$('who').value=$('cwho').value;
   try{localStorage.setItem('avisos-clave',clave);localStorage.setItem('avisos-quien',$('who').value)}catch(_){}
