@@ -154,16 +154,6 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
     <div class="ptabs" id="ptabs"></div>
     <div class="pl" id="plist"></div>
   </div></div>
-  <div class="note">
-    <b>«Realizado»: cuándo lo ve la oficina</b>
-    <select id="modo">
-      <option value="retraso">Automático, con unas horas de retraso</option>
-      <option value="dia">Todo junto al final del día</option>
-      <option value="mano">A mano: el técnico pulsa «Enviar a oficina»</option>
-    </select>
-    <p id="modotxt"></p>
-    <button id="sync">Simular: llega a la oficina</button>
-  </div>
 </aside>
 </div>
 
@@ -270,7 +260,7 @@ const save=()=>{
 };
 // ---- Compartir los avisos con la hoja de Google ----
 const CAMPOS=['id','fecha','hora','tec','emp','tipo','texto','estado','motivo','por'];
-const limpio=a=>{const o={};for(const k of CAMPOS)o[k]=a[k]==null?'':String(a[k]);o.id=Number(a.id);return o};
+const limpio=a=>{const o={};for(const k of CAMPOS)o[k]=a[k]==null?'':String(a[k]);o.id=Number(a.id);if(o.estado==='cola')o.estado='ok';return o};
 let clave='';try{clave=localStorage.getItem('avisos-clave')||''}catch(e){}
 let base=new Map(),enviando=false,pendiente=false,cargado=false;
 const horaCorta=()=>{const d=new Date();return pad(d.getHours())+':'+pad(d.getMinutes())};
@@ -384,15 +374,16 @@ function accion(a){
   if(a.emp==='Repsol')return'<div class="pacc">Se cierra en Field Service, como ahora.</div>';
   if(a.emp==='Redexis')return'<div class="pacc">Se cierra en WorkTracks, como ahora.</div>';
   let b;
-  if(a.emp==='Butanhogar'&&/Revisión/.test(a.tipo))b=['Hacer certificado','certificado'];
-  else if(a.emp==='Butanhogar')b=['Hacer parte','parte'];
+  const t=(a.tipo||'')+' '+(a.tipo?'':a.texto),rev=/revisi[oó]n|rite|mantenimiento/i.test(t),ave=/aver[ií]a/i.test(t);
+  if(a.emp==='Butanhogar'&&rev&&!ave)b=['Hacer certificado','certificado'];
+  else if(a.emp==='Butanhogar'&&ave&&!rev)b=['Hacer parte','parte'];
   else b=['Certificado, parte o nada…','Aquí el técnico elige si hace certificado, parte o solo lo marca realizado.'];
   if(b[0]==='Certificado, parte o nada…')return`<div class="pacc">Si hace certificado o parte, se elige aquí; si no, solo «Realizado».</div>`;
   return`<button class="accb" data-acc="${a.id}" data-msg="${esc(b[1])}">${b[0]}</button>`;
 }
 function renderPhone(){
   const P=[];for(let d=new Date(ref);P.length<6;d=add(d,1))if(d.getDay()!==0)P.push(iso(d));
-  const atr=st.avisos.filter(a=>a.tec===st.ptec&&a.fecha<HOY&&(a.estado==='pend'||a.estado==='cola'));const nAtr=atr.filter(a=>a.estado==='pend').length;
+  const atr=st.avisos.filter(a=>a.tec===st.ptec&&a.fecha<HOY&&(a.estado==='pend'||a.estado==='ok'));const nAtr=atr.filter(a=>a.estado==='pend').length;
   if(st.pdia!=='atr'&&!P.includes(st.pdia)||st.pdia==='atr'&&!atr.length)st.pdia=P[0];
   $('ptec').innerHTML=TECS.map(([t])=>`<option ${t===st.ptec?'selected':''}>${t}</option>`).join('');
   $('ptabs').innerHTML=(atr.length?`<button class="atr" aria-pressed="${st.pdia==='atr'}" data-d="atr">Atrasados${nAtr?' '+nAtr:''}</button>`:'')+P.map(d=>{const x=parse(d);return`<button aria-pressed="${d===st.pdia}" data-d="${d}">${d===HOY?'Hoy':DN[x.getDay()]+' '+x.getDate()}</button>`}).join('');
@@ -402,8 +393,7 @@ function renderPhone(){
     return`<div class="pa${h?' done':''}">${h?'<div class="hecho">✓ Realizado</div>':''}${st.pdia==='atr'?`<div class="atrd">Era para el ${parse(a.fecha).getDate()}/${parse(a.fecha).getMonth()+1}</div>`:''}${a.hora?`<div class="hr">${esc(a.hora)}</div>`:''}${a.emp?`<div class="ptg">${esc(etiqueta(a))}</div>`:''}<p class="tx">${esc(a.texto.trim())}</p>${a.flash?`<div class="msg">Muestra: ${a.flash==='certificado'?'certificado':'parte'} enviado al cliente → el aviso se ha marcado solo como realizado.</div>`:''}${a.estado==='cola'?'<div class="pend">Realizado · aún no ha llegado a la oficina</div>':''}<div class="bt"><button class="car" data-car="${a.id}" aria-label="Ir con el coche">🚗</button><button data-hecho="${a.id}">${h?'✓ Realizado · deshacer':'Realizado'}</button>${h?'':`<button class="nob" data-no="${a.id}">No hecho</button>`}</div>${h?'':accion(a)}</div>`}).join('')||'<div style="padding:20px;color:#5b6b7c;text-align:center">Sin avisos este día</div>';
 }
 const TXT={retraso:'El técnico marca «Realizado» en su móvil y la oficina lo ve unas horas después, sin la hora a la que se marcó.',dia:'Todo lo realizado durante el día llega a la oficina de golpe por la noche, sin horas.',mano:'Nada llega solo: el técnico pulsa «Enviar a oficina» cuando quiere (por ejemplo, al acabar la jornada).'};
-function renderModo(){$('modo').value=st.modo;$('modotxt').textContent=TXT[st.modo]+' Para la muestra, el botón de abajo hace que llegue ya.'}
-function all(){renderLeg();renderGrid();renderPhone();renderModo();save()}
+function all(){renderLeg();renderGrid();renderPhone();save()}
 
 function abrir(a,pre={}){
   const f=$('frm');editId=a?a.id:null;$('ftit').textContent=a?'Editar aviso':'Nuevo aviso';$('fdel').style.display=a?'':'none';
@@ -466,15 +456,14 @@ $('leg').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b
 $('ptec').onchange=e=>{st.ptec=e.target.value;all()};
 $('ptabs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){st.pdia=b.dataset.d;all()}};
 $('plist').onclick=e=>{
-  const h=e.target.closest('[data-hecho]');if(h){const a=st.avisos.find(x=>x.id==h.dataset.hecho);a.estado=a.estado==='pend'?'cola':'pend';return all()}
+  const h=e.target.closest('[data-hecho]');if(h){const a=st.avisos.find(x=>x.id==h.dataset.hecho);a.estado=a.estado==='pend'?'ok':'pend';return all()}
   const n=e.target.closest('[data-no]');if(n){st.noId=+n.dataset.no;all();const i=$('motivo');if(i)i.focus();return}
   if(e.target.closest('[data-nocan]')){st.noId=null;return all()}
   const ne=e.target.closest('[data-noenv]');if(ne){const a=st.avisos.find(x=>x.id==ne.dataset.noenv);a.estado='nohecho';a.motivo=$('motivo').value.trim()||'Sin motivo';st.noId=null;return all()}
-  const m=e.target.closest('[data-acc]');if(m){const a=st.avisos.find(x=>x.id==m.dataset.acc);a.estado='cola';a.flash=m.dataset.msg;return all()}
+  const m=e.target.closest('[data-acc]');if(m){const a=st.avisos.find(x=>x.id==m.dataset.acc);a.estado='ok';a.flash=m.dataset.msg;return all()}
   const c=e.target.closest('[data-car]');if(c){c.textContent='✓';setTimeout(()=>{c.textContent='🚗'},900)}
 };
-$('modo').onchange=e=>{st.modo=e.target.value;all()};
-$('sync').onclick=()=>{st.avisos.forEach(a=>{if(a.estado==='cola')a.estado='ok'});all()};
+
 // quién mete avisos: se recuerda en este ordenador
 try{const w=localStorage.getItem('avisos-quien');if(w)$('who').value=w}catch(e){}
 $('who').onchange=()=>{try{localStorage.setItem('avisos-quien',$('who').value)}catch(e){}};
