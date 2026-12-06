@@ -59,11 +59,18 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 .leg button{min-height:36px;font-size:14px;padding:0 10px 0 8px;display:flex;gap:6px;align-items:center}
 .leg button i{width:12px;height:12px;border-radius:50%;background:var(--c)}
 .leg button[aria-pressed=false]{opacity:.45}
+.leg .nrb{margin-left:auto;border-color:#f3b4b4;color:#b71c1c;font-weight:600;opacity:1!important}
+.leg .nrb[aria-pressed=true]{background:#c62828;border-color:#c62828;color:#fff}
+.leg .nrb b{background:#c62828;color:#fff;border-radius:99px;padding:0 7px;font-size:13px}
+.leg .nrb[aria-pressed=true] b{background:#fff;color:#c62828}
+.nrcol{background:light-dark(#f6f8fa,#131c28);padding:8px!important;min-height:0!important}
+.nrcol h3{margin:2px 2px 8px;font-size:20px;display:flex;justify-content:space-between}
+.nrf{font-size:12px;font-weight:700;color:var(--mut);margin:6px 2px 2px}
 </style>
 <div class="ctl">
   <h2 class="hd" id="semana"></h2>
   <span id="sync-est" style="font-size:14px;color:var(--mut)"></span>
-  <div class="nav"><button id="prev" aria-label="Semana anterior">‹</button><button id="hoyb">Hoy</button><button id="next" aria-label="Semana siguiente">›</button></div>
+  <div class="nav" id="nav"><button id="prev" aria-label="Semana anterior">‹</button><button id="hoyb">Hoy</button><button id="next" aria-label="Semana siguiente">›</button></div>
   <div class="seg" role="group" aria-label="Vista"><button data-v="dias">Semana</button><button data-v="tecs">Técnicos</button><button data-v="dia">Día</button></div>
 </div>
 <div class="leg" id="leg" aria-label="Mostrar técnicos"></div>
@@ -328,6 +335,8 @@ function hueco(tec,fecha,h,sin){
   for(const m of['00','30'])if(!oc.includes(H+':'+m))return H+':'+m;
   return H+':00';
 }
+// Avisos que el técnico marcó «No hecho» o que se quedaron sin marcar en días pasados
+const noRea=()=>st.avisos.filter(a=>a.estado==='nohecho'||(a.estado==='pend'&&a.fecha<HOY));
 const enHora=(a,H)=>{if(!a.hora)return false;const k=+a.hora.slice(0,2);return k===H||(H===8&&k<8)||(H===19&&k>19)};
 const DL=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 function renderGrid(){
@@ -336,7 +345,15 @@ function renderGrid(){
   const l0=parse(S[0]),l5=parse(S[5]);
   $('semana').textContent=`${l0.getDate()} ${l0.getMonth()!==l5.getMonth()?MN[l0.getMonth()]+' ':''}– ${l5.getDate()} de ${MN[l5.getMonth()]} de ${l5.getFullYear()}`;
   let h='';
-  if(st.vista==='dia'){
+  if(st.vista==='norea'){
+    const l=noRea().filter(a=>st.ver.includes(a.tec));
+    $('semana').textContent='No realizados';
+    const cols=[...TECS.map(t=>t[0]),''].filter(t=>l.some(a=>a.tec===t));
+    g.style.gridTemplateColumns='repeat(auto-fill,minmax(230px,1fr))';
+    h=cols.map(t=>{const la=l.filter(a=>a.tec===t).sort((x,y)=>x.fecha.localeCompare(y.fecha)||ord(x,y));
+      return`<div class="nrcol" style="border-top:4px solid ${COL[t]}"><h3 class="hd">${t||'Sin asignar'}<span>${la.length}</span></h3>${la.map(a=>{const x=parse(a.fecha);return`<div class="nrf">${DN[x.getDay()]} ${x.getDate()}/${x.getMonth()+1}${a.estado==='nohecho'?'':' · sin marcar'}</div>`+card(a)}).join('')}</div>`}).join('')||'<div style="padding:20px;border:0">No hay avisos sin realizar. Todo al día.</div>';
+    g.style.minWidth='0';
+  }else if(st.vista==='dia'){
     if(!S.includes(st.dia))st.dia=S.includes(REF)?REF:S[0];
     const x=parse(st.dia),dv=vis.filter(a=>a.fecha===st.dia);
     $('semana').textContent=`${DL[x.getDay()]} ${x.getDate()} de ${MN[x.getMonth()]}`.replace(/^./,c=>c.toUpperCase());
@@ -360,14 +377,17 @@ function renderGrid(){
       h+=`<div class="lab t" style="--c:${COL[t]}"><i></i><div>${t||'Sin asignar'}<small>${n} avisos</small></div></div>`+S.map(d=>`<div class="drop${pasado(d)}" data-f="${d}" data-t="${t}">${vis.filter(a=>a.fecha===d&&a.tec===t).sort(ord).map(card).join('')}</div>`).join('');
     }
   }
+  if(st.vista!=='norea')g.style.minWidth='';
   g.innerHTML=h;
   const ok=vis.filter(a=>a.estado==='ok').length;
-  const ayuda={dias:'Pulsa un día para verlo entero, con una columna por técnico.',tecs:'Arrastra un aviso a otro técnico o a otro día para cambiarlo. Pulsa un hueco vacío para meter un aviso ahí.',dia:'Arrastra un aviso a la columna de otro técnico (o a otra hora) para pasárselo. Pulsa un hueco vacío para meter un aviso ahí.'}[st.vista];
+  const ayuda={norea:'Aquí están todos los avisos no hechos y los de días pasados sin marcar, de cualquier semana. Ábrelos para darles otro día o técnico.',dias:'Pulsa un día para verlo entero, con una columna por técnico.',tecs:'Arrastra un aviso a otro técnico o a otro día para cambiarlo. Pulsa un hueco vacío para meter un aviso ahí.',dia:'Arrastra un aviso a la columna de otro técnico (o a otra hora) para pasárselo. Pulsa un hueco vacío para meter un aviso ahí.'}[st.vista];
   const nh=vis.filter(a=>a.estado==='nohecho').length,ce=st.avisos.filter(a=>a.estado==='cerrado').length;
+  if(st.vista==='norea'){$('resumen').textContent=ayuda;return}
   $('resumen').textContent=`${vis.length} avisos esta semana · ${ok} realizados por cerrar · ${nh} no hechos para volver a citar · ${ce} cerrados en el archivo. ${ayuda}`;
 }
 function renderLeg(){
-  $('leg').innerHTML=TECS.map(([t,c])=>`<button style="--c:${c}" data-t="${t}" aria-pressed="${st.ver.includes(t)}"><i></i>${t}</button>`).join('')+`<button style="--c:#f26a1b" data-t="" aria-pressed="${st.ver.includes('')}"><i></i>Sin asignar</button>`;
+  $('leg').innerHTML=TECS.map(([t,c])=>`<button style="--c:${c}" data-t="${t}" aria-pressed="${st.ver.includes(t)}"><i></i>${t}</button>`).join('')+`<button style="--c:#f26a1b" data-t="" aria-pressed="${st.ver.includes('')}"><i></i>Sin asignar</button>`+`<button class="nrb" data-nr="1" aria-pressed="${st.vista==='norea'}">No realizados${noRea().length?' <b>'+noRea().length+'</b>':''}</button>`;
+  $('nav').style.visibility=st.vista==='norea'?'hidden':'';
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.vista));
 }
 function accion(a){
@@ -451,7 +471,7 @@ $('grid').addEventListener('drop',e=>{
 $('prev').onclick=()=>mover(-1);$('next').onclick=()=>mover(1);
 $('hoyb').onclick=()=>{st.sem=0;st.dia=REF;st.pdia=REF;all()};
 document.querySelector('.seg').onclick=e=>{const b=e.target.closest('[data-v]');if(b){st.vista=b.dataset.v;all()}};
-$('leg').onclick=e=>{const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;st.ver=st.ver.includes(t)?st.ver.filter(x=>x!==t):[...st.ver,t];all()};
+$('leg').onclick=e=>{if(e.target.closest('[data-nr]')){if(st.vista==='norea')st.vista=st.vistaAnt||'dias';else{st.vistaAnt=st.vista;st.vista='norea'}return all()}const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;st.ver=st.ver.includes(t)?st.ver.filter(x=>x!==t):[...st.ver,t];all()};
 $('ptec').onchange=e=>{st.ptec=e.target.value;all()};
 $('ptabs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){st.pdia=b.dataset.d;all()}};
 $('plist').onclick=e=>{
