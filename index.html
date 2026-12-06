@@ -59,6 +59,7 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 .leg button{min-height:36px;font-size:14px;padding:0 10px 0 8px;display:flex;gap:6px;align-items:center}
 .leg button i{width:12px;height:12px;border-radius:50%;background:var(--c)}
 .leg button[aria-pressed=false]{opacity:.45}
+.leg .arb{opacity:1!important}.leg .arb[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
 .leg .nrb{margin-left:auto;border-color:#f3b4b4;color:light-dark(#b71c1c,#ff8a80);font-weight:600;opacity:1!important}
 .leg .nrb[aria-pressed=true]{background:#c62828;border-color:#c62828;color:#fff}
 .leg .nrb b{background:#c62828;color:#fff;border-radius:99px;padding:0 7px;font-size:13px}
@@ -70,6 +71,8 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 <div class="ctl">
   <h2 class="hd" id="semana"></h2>
   <span id="sync-est" style="font-size:14px;color:var(--mut)"></span>
+  <input id="busca" type="search" placeholder="Buscar cliente, calle, teléfono…" aria-label="Buscar avisos" style="min-height:44px;border:1px solid var(--line);border-radius:10px;padding:0 12px;background:var(--card);font-size:16px;flex:1 1 220px;max-width:320px">
+  <button id="imp" type="button">Imprimir día</button>
   <div class="nav" id="nav"><button id="prev" aria-label="Semana anterior">‹</button><button id="hoyb">Hoy</button><button id="next" aria-label="Semana siguiente">›</button></div>
   <div class="seg" role="group" aria-label="Vista"><button data-v="dias">Semana</button><button data-v="tecs">Técnicos</button><button data-v="dia">Día</button></div>
 </div>
@@ -149,6 +152,7 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 .pa .bt .env{background:#c62828;border-color:#c62828;color:#fff;font-weight:600}
 .nol{display:grid;gap:4px;font-size:13px;color:#5b6b7c;margin-top:6px}
 .nol input{min-height:42px;border:1px solid #cfd8e2;border-radius:8px;padding:0 8px;font-size:16px;color:#13202e;background:#fff}
+.pa .tel{color:#0b3d6e;font-weight:600;white-space:nowrap}
 .pa .pend{font-size:12px;color:#8a5a00;margin-top:4px}
 .note{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:16px;font-size:15px}
 .note select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px;margin:6px 0 10px;font-size:16px}
@@ -183,6 +187,21 @@ form.f{max-height:92vh;overflow:auto;padding:18px;display:grid;grid-template-col
 .f .act{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:8px;justify-content:flex-end;margin-top:6px}
 .f .del{margin-right:auto;color:#c0392b}
 @media(max-width:520px){form.f{grid-template-columns:1fr 1fr}.f .tec{grid-column:1/-1}}
+</style>
+<div id="imp-area"></div>
+<style>
+#imp-area{display:none}
+@media print{
+  body{background:#fff!important}
+  body>*:not(#imp-area){display:none!important}
+  #imp-area{display:block;color:#000;font:12pt/1.4 Barlow,system-ui,sans-serif}
+  #imp-area section{break-after:page}
+  #imp-area h2{font-size:18pt;margin:0 0 8pt;border-bottom:2pt solid #000}
+  #imp-area .ia{display:grid;grid-template-columns:60pt 1fr;gap:4pt 10pt;padding:6pt 0;border-bottom:.5pt solid #999;break-inside:avoid}
+  #imp-area .ia b{font-size:13pt}
+  #imp-area .ia p{margin:0;white-space:pre-line}
+  #imp-area .ia small{color:#444}
+}
 </style>
 <dialog id="dclave"><form class="f" id="fclave" style="grid-template-columns:1fr">
   <h2 class="hd">Entrar en Avisos</h2>
@@ -260,7 +279,7 @@ let st;try{st=JSON.parse(localStorage.getItem(CLAVE_ST))}catch(e){}
 if(REMOTO&&st)st.avisos=[];
 if(!st||!Array.isArray(st.avisos))st={avisos:REMOTO?[]:muestra(),sem:0,vista:'dias',ver:TECS.map(t=>t[0]).concat(''),ptec:'Oscar',pdia:HOY,modo:'retraso'};
 // Al abrir la página se empieza siempre en la semana y el día de hoy
-st.sem=0;st.dia=REF;st.pdia=REF;st.noId=null;
+st.sem=0;st.dia=REF;st.pdia=REF;st.noId=null;if(['norea','archivo','buscar'].includes(st.vista))st.vista='dias';st.q='';
 const save=()=>{
   try{localStorage.setItem(CLAVE_ST,JSON.stringify(REMOTO?{...st,avisos:[]}:st))}catch(e){}
   if(REMOTO)subir();
@@ -336,6 +355,8 @@ function hueco(tec,fecha,h,sin){
   return H+':00';
 }
 // Avisos que el técnico marcó «No hecho» o que se quedaron sin marcar en días pasados
+const LISTAS=['norea','archivo','buscar'];
+const sinTilde=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 const noRea=()=>st.avisos.filter(a=>a.estado==='nohecho'||(a.estado==='pend'&&a.fecha<HOY));
 const enHora=(a,H)=>{if(!a.hora)return false;const k=+a.hora.slice(0,2);return k===H||(H===8&&k<8)||(H===19&&k>19)};
 const DL=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
@@ -345,13 +366,15 @@ function renderGrid(){
   const l0=parse(S[0]),l5=parse(S[5]);
   $('semana').textContent=`${l0.getDate()} ${l0.getMonth()!==l5.getMonth()?MN[l0.getMonth()]+' ':''}– ${l5.getDate()} de ${MN[l5.getMonth()]} de ${l5.getFullYear()}`;
   let h='';
-  if(st.vista==='norea'){
-    const l=noRea().filter(a=>st.ver.includes(a.tec));
-    $('semana').textContent='No realizados';
+  if(LISTAS.includes(st.vista)){
+    const q=sinTilde(st.q||'');
+    const l=(st.vista==='norea'?noRea():st.vista==='archivo'?st.avisos.filter(a=>a.estado==='cerrado'):st.avisos.filter(a=>sinTilde([a.texto,a.tec,a.emp,a.tipo,a.motivo,a.por].join(' ')).includes(q))).filter(a=>st.ver.includes(a.tec));
+    const desc=st.vista!=='norea';
+    $('semana').textContent=st.vista==='norea'?'No realizados':st.vista==='archivo'?'Archivo (avisos cerrados)':`Buscar «${st.q}» · ${l.length} resultado${l.length===1?'':'s'}`;
     const cols=[...TECS.map(t=>t[0]),''].filter(t=>l.some(a=>a.tec===t));
     g.style.gridTemplateColumns='repeat(auto-fill,minmax(230px,1fr))';
-    h=cols.map(t=>{const la=l.filter(a=>a.tec===t).sort((x,y)=>x.fecha.localeCompare(y.fecha)||ord(x,y));
-      return`<div class="nrcol" style="border-top:4px solid ${COL[t]}"><h3 class="hd">${t||'Sin asignar'}<span>${la.length}</span></h3>${la.map(a=>{const x=parse(a.fecha);return`<div class="nrf">${DN[x.getDay()]} ${x.getDate()}/${x.getMonth()+1}${a.estado==='nohecho'?'':' · sin marcar'}</div>`+card(a)}).join('')}</div>`}).join('')||'<div style="padding:20px;border:0">No hay avisos sin realizar. Todo al día.</div>';
+    h=cols.map(t=>{const la=l.filter(a=>a.tec===t).sort((x,y)=>(desc?y.fecha.localeCompare(x.fecha):x.fecha.localeCompare(y.fecha))||ord(x,y));
+      return`<div class="nrcol" style="border-top:4px solid ${COL[t]}"><h3 class="hd">${t||'Sin asignar'}<span>${la.length}</span></h3>${la.map(a=>{const x=parse(a.fecha);return`<div class="nrf">${DN[x.getDay()]} ${x.getDate()}/${x.getMonth()+1}${st.vista!=='norea'?(a.estado==='cerrado'?' · cerrado':a.estado==='ok'?' · realizado':''):a.estado==='nohecho'?'':' · sin marcar'}</div>`+card(a)}).join('')}</div>`}).join('')||`<div style="padding:20px;border:0">${st.vista==='norea'?'No hay avisos sin realizar. Todo al día.':st.vista==='archivo'?'Todavía no hay avisos cerrados.':'No hay ningún aviso con ese texto.'}</div>`;
     g.style.minWidth='0';
   }else if(st.vista==='dia'){
     if(!S.includes(st.dia))st.dia=S.includes(REF)?REF:S[0];
@@ -377,18 +400,18 @@ function renderGrid(){
       h+=`<div class="lab t" style="--c:${COL[t]}"><i></i><div>${t||'Sin asignar'}<small>${n} avisos</small></div></div>`+S.map(d=>`<div class="drop${pasado(d)}" data-f="${d}" data-t="${t}">${vis.filter(a=>a.fecha===d&&a.tec===t).sort(ord).map(card).join('')}</div>`).join('');
     }
   }
-  if(st.vista!=='norea')g.style.minWidth='';
+  if(!LISTAS.includes(st.vista))g.style.minWidth='';
   g.innerHTML=h;
   const ok=vis.filter(a=>a.estado==='ok').length;
-  const ayuda={norea:'Aquí están todos los avisos no hechos y los de días pasados sin marcar, de cualquier semana. Ábrelos para darles otro día o técnico.',dias:'Pulsa un día para verlo entero, con una columna por técnico.',tecs:'Arrastra un aviso a otro técnico o a otro día para cambiarlo. Pulsa un hueco vacío para meter un aviso ahí.',dia:'Arrastra un aviso a la columna de otro técnico (o a otra hora) para pasárselo. Pulsa un hueco vacío para meter un aviso ahí.'}[st.vista];
+  const ayuda={archivo:'Avisos cerrados por la oficina, los más nuevos primero. Ábrelos si hay que sacar alguno del archivo.',buscar:'Busca en todos los avisos, de cualquier semana, también en los cerrados. Borra el texto del buscador para volver.',norea:'Aquí están todos los avisos no hechos y los de días pasados sin marcar, de cualquier semana. Ábrelos para darles otro día o técnico.',dias:'Pulsa un día para verlo entero, con una columna por técnico.',tecs:'Arrastra un aviso a otro técnico o a otro día para cambiarlo. Pulsa un hueco vacío para meter un aviso ahí.',dia:'Arrastra un aviso a la columna de otro técnico (o a otra hora) para pasárselo. Pulsa un hueco vacío para meter un aviso ahí.'}[st.vista];
   const nh=vis.filter(a=>a.estado==='nohecho').length,ce=st.avisos.filter(a=>a.estado==='cerrado').length;
-  if(st.vista==='norea'){$('resumen').textContent=ayuda;return}
+  if(LISTAS.includes(st.vista)){$('resumen').textContent=ayuda;return}
   const pl=(n,u,v)=>n+' '+(n===1?u:v);
   $('resumen').textContent=`${pl(vis.length,'aviso','avisos')} esta semana · ${pl(ok,'realizado','realizados')} por cerrar · ${pl(nh,'no hecho','no hechos')} para volver a citar · ${pl(ce,'cerrado','cerrados')} en el archivo. ${ayuda}`;
 }
 function renderLeg(){
-  $('leg').innerHTML=TECS.map(([t,c])=>`<button style="--c:${c}" data-t="${t}" aria-pressed="${st.ver.includes(t)}"><i></i>${t}</button>`).join('')+`<button style="--c:#f26a1b" data-t="" aria-pressed="${st.ver.includes('')}"><i></i>Sin asignar</button>`+`<button class="nrb" data-nr="1" aria-pressed="${st.vista==='norea'}">No realizados${noRea().length?' <b>'+noRea().length+'</b>':''}</button>`;
-  $('nav').style.visibility=st.vista==='norea'?'hidden':'';
+  $('leg').innerHTML=TECS.map(([t,c])=>`<button style="--c:${c}" data-t="${t}" aria-pressed="${st.ver.includes(t)}"><i></i>${t}</button>`).join('')+`<button style="--c:#f26a1b" data-t="" aria-pressed="${st.ver.includes('')}"><i></i>Sin asignar</button>`+`<button class="nrb" data-nr="1" aria-pressed="${st.vista==='norea'}">No realizados${noRea().length?' <b>'+noRea().length+'</b>':''}</button>`+`<button class="arb" data-ar="1" aria-pressed="${st.vista==='archivo'}">Archivo</button>`;
+  $('nav').style.visibility=LISTAS.includes(st.vista)?'hidden':'';$('imp').style.display=st.vista==='dia'?'':'none';
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.vista));
 }
 function accion(a){
@@ -401,6 +424,7 @@ function accion(a){
   if(!bs.length)return a.estado!=='pend'?'':`<div class="pacc">Si hace certificado o parte, se elige aquí; si no, solo «Realizado».</div>`;
   return`<div style="display:flex;gap:6px">${bs.map(b=>`<button class="accb" data-acc="${a.id}" data-msg="${b[1]}">${b[0]}</button>`).join('')}</div>`;
 }
+const telLinks=t=>t.replace(/(^|[^\d])([6789]\d{2}[ .]?\d{2,3}[ .]?\d{2,3}(?:[ .]?\d{1,3})?)(?!\d)/g,(m,a,n)=>`${a}<a class="tel" href="tel:${n.replace(/\D/g,'')}">📞 ${n}</a>`);
 function renderPhone(){
   const P=[];for(let d=new Date(ref);P.length<6;d=add(d,1))if(d.getDay()!==0)P.push(iso(d));
   const atr=st.avisos.filter(a=>a.tec===st.ptec&&a.fecha<HOY&&(a.estado==='pend'||a.estado==='ok'));const nAtr=atr.filter(a=>a.estado==='pend').length;
@@ -410,7 +434,7 @@ function renderPhone(){
   const l=(st.pdia==='atr'?atr:st.avisos.filter(a=>a.tec===st.ptec&&a.fecha===st.pdia&&a.estado!=='cerrado'&&a.estado!=='nohecho')).sort((x,y)=>((x.estado!=='pend')-(y.estado!=='pend'))||ord(x,y));
   $('plist').innerHTML=l.map(a=>{const h=a.estado!=='pend';
     if(st.noId===a.id)return`<div class="pa"><b>${esc(linea1(a.texto))}</b><label class="nol">¿Por qué no se ha hecho?<input id="motivo" placeholder="No estaba, falta pieza…"></label><div class="bt"><button data-nocan="1">Cancelar</button><button class="env" data-noenv="${a.id}">Enviar a la oficina</button></div></div>`;
-    return`<div class="pa${h?' done':''}">${h?'<div class="hecho">✓ Realizado</div>':''}${st.pdia==='atr'?`<div class="atrd">Era para el ${parse(a.fecha).getDate()}/${parse(a.fecha).getMonth()+1}</div>`:''}${a.hora?`<div class="hr">${esc(a.hora)}</div>`:''}${a.emp?`<div class="ptg">${esc(etiqueta(a))}</div>`:''}<p class="tx">${esc(a.texto.trim())}</p>${a.flash?`<div class="msg">Muestra: aquí se abre ${a.flash==='certificado'?'la revisión':'el parte'} con los datos del aviso. Abrirlo no marca nada: el aviso se marca como realizado solo cuando lo envías al cliente.</div>`:''}${a.estado==='cola'?'<div class="pend">Realizado · aún no ha llegado a la oficina</div>':''}<div class="bt"><button class="car" data-car="${a.id}" aria-label="Ir con el coche">🚗</button><button data-hecho="${a.id}">${h?'✓ Realizado · deshacer':'Realizado'}</button>${h?'':`<button class="nob" data-no="${a.id}">No hecho</button>`}</div>${accion(a)}</div>`}).join('')||'<div style="padding:20px;color:#5b6b7c;text-align:center">Sin avisos este día</div>';
+    return`<div class="pa${h?' done':''}">${h?'<div class="hecho">✓ Realizado</div>':''}${st.pdia==='atr'?`<div class="atrd">Era para el ${parse(a.fecha).getDate()}/${parse(a.fecha).getMonth()+1}</div>`:''}${a.hora?`<div class="hr">${esc(a.hora)}</div>`:''}${a.emp?`<div class="ptg">${esc(etiqueta(a))}</div>`:''}<p class="tx">${telLinks(esc(a.texto.trim()))}</p>${a.flash?`<div class="msg">Muestra: aquí se abre ${a.flash==='certificado'?'la revisión':'el parte'} con los datos del aviso. Abrirlo no marca nada: el aviso se marca como realizado solo cuando lo envías al cliente.</div>`:''}${a.estado==='cola'?'<div class="pend">Realizado · aún no ha llegado a la oficina</div>':''}<div class="bt"><button class="car" data-car="${a.id}" aria-label="Ir con el coche">🚗</button><button data-hecho="${a.id}">${h?'✓ Realizado · deshacer':'Realizado'}</button>${h?'':`<button class="nob" data-no="${a.id}">No hecho</button>`}</div>${accion(a)}</div>`}).join('')||'<div style="padding:20px;color:#5b6b7c;text-align:center">Sin avisos este día</div>';
 }
 const TXT={retraso:'El técnico marca «Realizado» en su móvil y la oficina lo ve unas horas después, sin la hora a la que se marcó.',dia:'Todo lo realizado durante el día llega a la oficina de golpe por la noche, sin horas.',mano:'Nada llega solo: el técnico pulsa «Enviar a oficina» cuando quiere (por ejemplo, al acabar la jornada).'};
 function all(){renderLeg();renderGrid();renderPhone();save()}
@@ -421,9 +445,9 @@ function abrir(a,pre={}){
   const S=semana(),v=a||{texto:'',tec:pre.t??'',fecha:pre.f||(st.vista==='dia'?st.dia:(S.includes(REF)?REF:S[0])),hora:pre.h?hueco(pre.t??'',pre.f,pre.h):''};
   f.texto.value=v.texto;f.tec.value=v.tec;f.fecha.value=v.fecha;f.hora.value=v.hora;
   fEmp=v.emp||'';fTipos=v.tipo?v.tipo.split(' + '):[];chips();
-  const E={pend:'',cola:'',ok:'✓ Realizado por el técnico. Revísalo y ciérralo para que pase al archivo.',nohecho:'✗ No hecho: '+(a&&a.motivo||'')+'. Cámbiale el día o el técnico y guarda para volver a citarlo.'};
+  const E={cerrado:'Cerrado: está en el archivo.',pend:'',cola:'',ok:'✓ Realizado por el técnico. Revísalo y ciérralo para que pase al archivo.',nohecho:'✗ No hecho: '+(a&&a.motivo||'')+'. Cámbiale el día o el técnico y guarda para volver a citarlo.'};
   $('fest').textContent=a?E[a.estado]||'':'';$('fest').style.color=a&&a.estado==='nohecho'?'#c62828':'var(--ok)';
-  $('fcer').style.display=a&&a.estado==='ok'?'':'none';
+  $('fcer').style.display=a&&(a.estado==='ok'||a.estado==='cerrado')?'':'none';$('fcer').textContent=a&&a.estado==='cerrado'?'Sacar del archivo':'Cerrar aviso';
   $('dlg').showModal();f.texto.focus();
 }
 $('frm').addEventListener('submit',e=>{
@@ -437,7 +461,7 @@ $('frm').addEventListener('submit',e=>{
 $('femp').onclick=e=>{const b=e.target.closest('[data-e]');if(b){fEmp=b.dataset.e;fTipos=fTipos.filter(t=>(EMP[fEmp]||[]).includes(t));chips()}};
 $('ftipo').onclick=e=>{const b=e.target.closest('[data-t]');if(b){const t=b.dataset.t;fTipos=fTipos.includes(t)?fTipos.filter(x=>x!==t):[...fTipos,t];chips()}};
 $('fcan').onclick=()=>$('dlg').close();
-$('fcer').onclick=()=>{st.avisos.find(a=>a.id===editId).estado='cerrado';$('dlg').close();all()};
+$('fcer').onclick=()=>{const a=st.avisos.find(x=>x.id===editId);a.estado=a.estado==='cerrado'?'ok':'cerrado';$('dlg').close();all()};
 $('fdel').onclick=()=>{const b=$('fdel');if(!b.dataset.seguro){b.dataset.seguro='1';b.textContent='¿Seguro? Pulsa otra vez';return}st.avisos=st.avisos.filter(a=>a.id!==editId);$('dlg').close();all()};
 $('dlg').addEventListener('close',()=>{const b=$('fdel');delete b.dataset.seguro;b.textContent='Borrar';if(REMOTO)subir()});
 $('nuevo').onclick=()=>abrir(null);
@@ -471,8 +495,17 @@ $('grid').addEventListener('drop',e=>{
 });
 $('prev').onclick=()=>mover(-1);$('next').onclick=()=>mover(1);
 $('hoyb').onclick=()=>{st.sem=0;st.dia=REF;st.pdia=REF;all()};
-document.querySelector('.seg').onclick=e=>{const b=e.target.closest('[data-v]');if(b){st.vista=b.dataset.v;all()}};
-$('leg').onclick=e=>{if(e.target.closest('[data-nr]')){if(st.vista==='norea')st.vista=st.vistaAnt||'dias';else{st.vistaAnt=st.vista;st.vista='norea'}return all()}const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;st.ver=st.ver.includes(t)?st.ver.filter(x=>x!==t):[...st.ver,t];all()};
+document.querySelector('.seg').onclick=e=>{const b=e.target.closest('[data-v]');if(b){st.vista=b.dataset.v;st.q='';$('busca').value='';all()}};
+$('busca').oninput=()=>{const q=$('busca').value.trim();if(q){if(!LISTAS.includes(st.vista))st.vistaAnt=st.vista;st.vista='buscar';st.q=q}else if(st.vista==='buscar'){st.vista=st.vistaAnt||'dias';st.q=''}all()};
+$('imp').onclick=()=>{
+  const x=parse(st.dia),tit=`${DL[x.getDay()]} ${x.getDate()} de ${MN[x.getMonth()]}`;
+  const dv=st.avisos.filter(a=>a.fecha===st.dia&&a.estado!=='cerrado'&&st.ver.includes(a.tec)).sort(ord);
+  const tecs=[...TECS.map(t=>t[0]),''].filter(t=>dv.some(a=>a.tec===t));
+  $('imp-area').innerHTML=tecs.map(t=>`<section><h2>${t||'Sin asignar'} · ${tit}</h2>${dv.filter(a=>a.tec===t).map(a=>`<div class="ia"><b>${esc(a.hora||'Sin hora')}</b><div>${a.emp?`<small>${esc(etiqueta(a))}</small>`:''}<p>${esc(a.texto.trim())}</p>${a.estado==='ok'?'<small>✓ Realizado</small>':a.estado==='nohecho'?`<small>✗ No hecho: ${esc(a.motivo)}</small>`:''}</div></div>`).join('')}</section>`).join('')||`<section><h2>${tit}</h2><p>No hay avisos este día.</p></section>`;
+  try{window.print()}catch(_){}
+};
+const irA=v=>{if(st.vista===v)st.vista=st.vistaAnt||'dias';else{if(!LISTAS.includes(st.vista))st.vistaAnt=st.vista;st.vista=v}st.q='';$('busca').value='';all()};
+$('leg').onclick=e=>{if(e.target.closest('[data-nr]'))return irA('norea');if(e.target.closest('[data-ar]'))return irA('archivo');const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;st.ver=st.ver.includes(t)?st.ver.filter(x=>x!==t):[...st.ver,t];all()};
 $('ptec').onchange=e=>{st.ptec=e.target.value;all()};
 $('ptabs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){st.pdia=b.dataset.d;all()}};
 $('plist').onclick=e=>{
