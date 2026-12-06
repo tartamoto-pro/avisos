@@ -189,7 +189,7 @@ form.f{max-height:92vh;overflow:auto;padding:18px;display:grid;grid-template-col
   <label class="w">Aviso<textarea name="texto" required placeholder="Pega o escribe el aviso como en To Do: tipo, cliente, dirección, teléfonos, notas…"></textarea></label>
   <p class="hint">La primera línea es la que se ve en la cuadrícula. La hora es opcional.</p>
   <div class="w"><span class="cl">Empresa <small>(opcional)</small></span><div class="chips" id="femp"></div></div>
-  <div class="w" id="ftipow"><span class="cl">Tipo</span><div class="chips" id="ftipo"></div></div>
+  <div class="w" id="ftipow"><span class="cl">Tipo <small>(puedes marcar varios)</small></span><div class="chips" id="ftipo"></div></div>
   <label class="tec">Técnico<select name="tec"></select></label>
   <label>Día<input name="fecha" type="date" required></label>
   <label>Hora<input name="hora" type="time"></label>
@@ -307,11 +307,11 @@ function pedirClave(err){
   if(!dc.open)dc.showModal();
 }
 const $=id=>document.getElementById(id);
-let editId=null,fEmp='',fTipo='';
+let editId=null,fEmp='',fTipos=[];
 function chips(){
   $('femp').innerHTML=['',...Object.keys(EMP)].map(k=>`<button type="button" data-e="${k}" aria-pressed="${k===fEmp}">${k||'Sin etiqueta'}</button>`).join('');
   const t=EMP[fEmp]||[];$('ftipow').style.display=t.length?'':'none';
-  $('ftipo').innerHTML=t.map(k=>`<button type="button" data-t="${k}" aria-pressed="${k===fTipo}">${k}</button>`).join('');
+  $('ftipo').innerHTML=t.map(k=>`<button type="button" data-t="${k}" aria-pressed="${fTipos.includes(k)}">${k}</button>`).join('');
 }
 
 const semana=()=>{const l=add(lunes(ref),7*st.sem);return[0,1,2,3,4,5].map(i=>iso(add(l,i)))};
@@ -373,13 +373,12 @@ function renderLeg(){
 function accion(a){
   if(a.emp==='Repsol')return'<div class="pacc">Se cierra en Field Service, como ahora.</div>';
   if(a.emp==='Redexis')return'<div class="pacc">Se cierra en WorkTracks, como ahora.</div>';
-  let b;
   const t=(a.tipo||'')+' '+(a.tipo?'':a.texto),rev=/revisi[oó]n|rite|mantenimiento/i.test(t),ave=/aver[ií]a/i.test(t);
-  if(a.emp==='Butanhogar'&&rev&&!ave)b=['Hacer certificado','certificado'];
-  else if(a.emp==='Butanhogar'&&ave&&!rev)b=['Hacer parte','parte'];
-  else b=['Certificado, parte o nada…','Aquí el técnico elige si hace certificado, parte o solo lo marca realizado.'];
-  if(b[0]==='Certificado, parte o nada…')return`<div class="pacc">Si hace certificado o parte, se elige aquí; si no, solo «Realizado».</div>`;
-  return`<button class="accb" data-acc="${a.id}" data-msg="${esc(b[1])}">${b[0]}</button>`;
+  const bs=[];
+  if(a.emp==='Butanhogar'&&rev)bs.push(['Hacer certificado','certificado']);
+  if(a.emp==='Butanhogar'&&ave)bs.push(['Hacer parte','parte']);
+  if(!bs.length)return a.estado!=='pend'?'':`<div class="pacc">Si hace certificado o parte, se elige aquí; si no, solo «Realizado».</div>`;
+  return`<div style="display:flex;gap:6px">${bs.map(b=>`<button class="accb" data-acc="${a.id}" data-msg="${b[1]}">${b[0]}</button>`).join('')}</div>`;
 }
 function renderPhone(){
   const P=[];for(let d=new Date(ref);P.length<6;d=add(d,1))if(d.getDay()!==0)P.push(iso(d));
@@ -390,7 +389,7 @@ function renderPhone(){
   const l=(st.pdia==='atr'?atr:st.avisos.filter(a=>a.tec===st.ptec&&a.fecha===st.pdia&&a.estado!=='cerrado'&&a.estado!=='nohecho')).sort((x,y)=>((x.estado!=='pend')-(y.estado!=='pend'))||ord(x,y));
   $('plist').innerHTML=l.map(a=>{const h=a.estado!=='pend';
     if(st.noId===a.id)return`<div class="pa"><b>${esc(linea1(a.texto))}</b><label class="nol">¿Por qué no se ha hecho?<input id="motivo" placeholder="No estaba, falta pieza…"></label><div class="bt"><button data-nocan="1">Cancelar</button><button class="env" data-noenv="${a.id}">Enviar a la oficina</button></div></div>`;
-    return`<div class="pa${h?' done':''}">${h?'<div class="hecho">✓ Realizado</div>':''}${st.pdia==='atr'?`<div class="atrd">Era para el ${parse(a.fecha).getDate()}/${parse(a.fecha).getMonth()+1}</div>`:''}${a.hora?`<div class="hr">${esc(a.hora)}</div>`:''}${a.emp?`<div class="ptg">${esc(etiqueta(a))}</div>`:''}<p class="tx">${esc(a.texto.trim())}</p>${a.flash?`<div class="msg">Muestra: ${a.flash==='certificado'?'certificado':'parte'} enviado al cliente → el aviso se ha marcado solo como realizado.</div>`:''}${a.estado==='cola'?'<div class="pend">Realizado · aún no ha llegado a la oficina</div>':''}<div class="bt"><button class="car" data-car="${a.id}" aria-label="Ir con el coche">🚗</button><button data-hecho="${a.id}">${h?'✓ Realizado · deshacer':'Realizado'}</button>${h?'':`<button class="nob" data-no="${a.id}">No hecho</button>`}</div>${h?'':accion(a)}</div>`}).join('')||'<div style="padding:20px;color:#5b6b7c;text-align:center">Sin avisos este día</div>';
+    return`<div class="pa${h?' done':''}">${h?'<div class="hecho">✓ Realizado</div>':''}${st.pdia==='atr'?`<div class="atrd">Era para el ${parse(a.fecha).getDate()}/${parse(a.fecha).getMonth()+1}</div>`:''}${a.hora?`<div class="hr">${esc(a.hora)}</div>`:''}${a.emp?`<div class="ptg">${esc(etiqueta(a))}</div>`:''}<p class="tx">${esc(a.texto.trim())}</p>${a.flash?`<div class="msg">Muestra: ${a.flash==='certificado'?'certificado':'parte'} enviado al cliente → el aviso se ha marcado solo como realizado.</div>`:''}${a.estado==='cola'?'<div class="pend">Realizado · aún no ha llegado a la oficina</div>':''}<div class="bt"><button class="car" data-car="${a.id}" aria-label="Ir con el coche">🚗</button><button data-hecho="${a.id}">${h?'✓ Realizado · deshacer':'Realizado'}</button>${h?'':`<button class="nob" data-no="${a.id}">No hecho</button>`}</div>${accion(a)}</div>`}).join('')||'<div style="padding:20px;color:#5b6b7c;text-align:center">Sin avisos este día</div>';
 }
 const TXT={retraso:'El técnico marca «Realizado» en su móvil y la oficina lo ve unas horas después, sin la hora a la que se marcó.',dia:'Todo lo realizado durante el día llega a la oficina de golpe por la noche, sin horas.',mano:'Nada llega solo: el técnico pulsa «Enviar a oficina» cuando quiere (por ejemplo, al acabar la jornada).'};
 function all(){renderLeg();renderGrid();renderPhone();save()}
@@ -400,22 +399,22 @@ function abrir(a,pre={}){
   f.tec.innerHTML='<option value="">Sin asignar</option>'+TECS.map(([t])=>`<option>${t}</option>`).join('');
   const S=semana(),v=a||{texto:'',tec:pre.t??'',fecha:pre.f||(st.vista==='dia'?st.dia:(S.includes(REF)?REF:S[0])),hora:pre.h?hueco(pre.t??'',pre.f,pre.h):''};
   f.texto.value=v.texto;f.tec.value=v.tec;f.fecha.value=v.fecha;f.hora.value=v.hora;
-  fEmp=v.emp||'';fTipo=v.tipo||'';chips();
+  fEmp=v.emp||'';fTipos=v.tipo?v.tipo.split(' + '):[];chips();
   const E={pend:'',cola:'',ok:'✓ Realizado por el técnico. Revísalo y ciérralo para que pase al archivo.',nohecho:'✗ No hecho: '+(a&&a.motivo||'')+'. Cámbiale el día o el técnico y guarda para volver a citarlo.'};
   $('fest').textContent=a?E[a.estado]||'':'';$('fest').style.color=a&&a.estado==='nohecho'?'#c62828':'var(--ok)';
   $('fcer').style.display=a&&a.estado==='ok'?'':'none';
   $('dlg').showModal();f.texto.focus();
 }
 $('frm').addEventListener('submit',e=>{
-  e.preventDefault();const f=e.target,o={texto:f.texto.value.trim(),tec:f.tec.value,fecha:f.fecha.value,hora:f.hora.value,emp:fEmp,tipo:(EMP[fEmp]||[]).includes(fTipo)?fTipo:''};
+  e.preventDefault();const f=e.target,o={texto:f.texto.value.trim(),tec:f.tec.value,fecha:f.fecha.value,hora:f.hora.value,emp:fEmp,tipo:fTipos.filter(t=>(EMP[fEmp]||[]).includes(t)).join(' + ')};
   if(editId){const a=st.avisos.find(x=>x.id===editId);if(a.estado==='nohecho'&&(a.fecha!==o.fecha||a.tec!==o.tec||a.hora!==o.hora)){o.estado='pend';o.motivo=''}Object.assign(a,o)}
   else st.avisos.push({...o,id:Date.now()*1000+Math.floor(Math.random()*1000),estado:'pend',por:$('who').value});
   const l=lunes(parse(o.fecha)),l0=lunes(ref);st.sem=Math.round((l-l0)/6048e5);
   if(!st.ver.includes(o.tec))st.ver.push(o.tec);
   $('dlg').close();all();
 });
-$('femp').onclick=e=>{const b=e.target.closest('[data-e]');if(b){fEmp=b.dataset.e;if(!(EMP[fEmp]||[]).includes(fTipo))fTipo='';chips()}};
-$('ftipo').onclick=e=>{const b=e.target.closest('[data-t]');if(b){fTipo=fTipo===b.dataset.t?'':b.dataset.t;chips()}};
+$('femp').onclick=e=>{const b=e.target.closest('[data-e]');if(b){fEmp=b.dataset.e;fTipos=fTipos.filter(t=>(EMP[fEmp]||[]).includes(t));chips()}};
+$('ftipo').onclick=e=>{const b=e.target.closest('[data-t]');if(b){const t=b.dataset.t;fTipos=fTipos.includes(t)?fTipos.filter(x=>x!==t):[...fTipos,t];chips()}};
 $('fcan').onclick=()=>$('dlg').close();
 $('fcer').onclick=()=>{st.avisos.find(a=>a.id===editId).estado='cerrado';$('dlg').close();all()};
 $('fdel').onclick=()=>{const b=$('fdel');if(!b.dataset.seguro){b.dataset.seguro='1';b.textContent='¿Seguro? Pulsa otra vez';return}st.avisos=st.avisos.filter(a=>a.id!==editId);$('dlg').close();all()};
