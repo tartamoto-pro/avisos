@@ -59,7 +59,7 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 .leg button{min-height:36px;font-size:14px;padding:0 10px 0 8px;display:flex;gap:6px;align-items:center}
 .leg button i{width:12px;height:12px;border-radius:50%;background:var(--c)}
 .leg button[aria-pressed=false]{opacity:.45}
-.leg .nrb{margin-left:auto;border-color:#f3b4b4;color:#b71c1c;font-weight:600;opacity:1!important}
+.leg .nrb{margin-left:auto;border-color:#f3b4b4;color:light-dark(#b71c1c,#ff8a80);font-weight:600;opacity:1!important}
 .leg .nrb[aria-pressed=true]{background:#c62828;border-color:#c62828;color:#fff}
 .leg .nrb b{background:#c62828;color:#fff;border-radius:99px;padding:0 7px;font-size:13px}
 .leg .nrb[aria-pressed=true] b{background:#fff;color:#c62828}
@@ -104,7 +104,7 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 .sum{display:block;width:100%;height:100%;text-align:left;border:0;background:none;padding:6px;border-radius:8px;min-height:150px}
 .sum:hover{background:light-dark(#fff6ef,#231c17)}
 .sum .n{font:700 30px/1 'Barlow Condensed',sans-serif}
-.sum .n small{font:500 14px Barlow;color:var(--mut)}
+.sum .n small{font:500 14px Barlow,system-ui,sans-serif;color:var(--mut)}
 .sum ul{list-style:none;margin:8px 0 6px;padding:0;display:grid;gap:3px;font-size:14px}
 .sum li{display:flex;gap:6px;align-items:center}
 .sum li i{width:10px;height:10px;border-radius:50%;background:var(--c);flex:none}
@@ -383,7 +383,8 @@ function renderGrid(){
   const ayuda={norea:'Aquí están todos los avisos no hechos y los de días pasados sin marcar, de cualquier semana. Ábrelos para darles otro día o técnico.',dias:'Pulsa un día para verlo entero, con una columna por técnico.',tecs:'Arrastra un aviso a otro técnico o a otro día para cambiarlo. Pulsa un hueco vacío para meter un aviso ahí.',dia:'Arrastra un aviso a la columna de otro técnico (o a otra hora) para pasárselo. Pulsa un hueco vacío para meter un aviso ahí.'}[st.vista];
   const nh=vis.filter(a=>a.estado==='nohecho').length,ce=st.avisos.filter(a=>a.estado==='cerrado').length;
   if(st.vista==='norea'){$('resumen').textContent=ayuda;return}
-  $('resumen').textContent=`${vis.length} avisos esta semana · ${ok} realizados por cerrar · ${nh} no hechos para volver a citar · ${ce} cerrados en el archivo. ${ayuda}`;
+  const pl=(n,u,v)=>n+' '+(n===1?u:v);
+  $('resumen').textContent=`${pl(vis.length,'aviso','avisos')} esta semana · ${pl(ok,'realizado','realizados')} por cerrar · ${pl(nh,'no hecho','no hechos')} para volver a citar · ${pl(ce,'cerrado','cerrados')} en el archivo. ${ayuda}`;
 }
 function renderLeg(){
   $('leg').innerHTML=TECS.map(([t,c])=>`<button style="--c:${c}" data-t="${t}" aria-pressed="${st.ver.includes(t)}"><i></i>${t}</button>`).join('')+`<button style="--c:#f26a1b" data-t="" aria-pressed="${st.ver.includes('')}"><i></i>Sin asignar</button>`+`<button class="nrb" data-nr="1" aria-pressed="${st.vista==='norea'}">No realizados${noRea().length?' <b>'+noRea().length+'</b>':''}</button>`;
