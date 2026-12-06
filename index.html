@@ -252,7 +252,7 @@ function muestra(){
   ];
 }
 // URL del script de Google (Implementar → Aplicación web). Vacía = muestra sin compartir.
-const API='';
+const API='https://script.google.com/macros/s/AKfycbzAIHMj1ZlMJWXcYKGs1K8TueL8IcV_91yHPABzSwBlFWr9S1EhdyYmPpL-RbLR-k8ZNg/exec';
 const REMOTO=!!API;
 const CLAVE_ST=REMOTO?'avisos-ui':'avisos-demo5';
 let st;try{st=JSON.parse(localStorage.getItem(CLAVE_ST))}catch(e){}
