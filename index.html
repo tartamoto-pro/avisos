@@ -164,6 +164,8 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 .nol{display:grid;gap:4px;font-size:13px;color:#5b6b7c;margin-top:6px}
 .nol input{min-height:42px;border:1px solid #cfd8e2;border-radius:8px;padding:0 8px;font-size:16px;color:#13202e;background:#fff}
 .palm{text-align:center;font-size:13px;font-weight:600;color:#7a4b00;background:#fff3dc;border-radius:8px;padding:6px}
+.pa.pend2{background:#fff6e6;border-color:#f5cf8a}
+.pendt{font-weight:700;color:#9a5b00;font-size:14px}
 .pa .tel{color:#0b3d6e;font-weight:600;white-space:nowrap}
 .pa .pend{font-size:12px;color:#8a5a00;margin-top:4px}
 .note{background:var(--card);border:1px solid var(--line);border-radius:14px;padding:14px;margin-top:16px;font-size:15px}
@@ -453,10 +455,11 @@ function renderPhone(){
   if(st.pdia!=='atr'&&!P.includes(st.pdia)||st.pdia==='atr'&&!atr.length)st.pdia=P[0];
   $('ptec').innerHTML=TECS.map(([t])=>`<option ${t===st.ptec?'selected':''}>${t}</option>`).join('');
   $('ptabs').innerHTML=(atr.length?`<button class="atr" aria-pressed="${st.pdia==='atr'}" data-d="atr">Atrasados${nAtr?' '+nAtr:''}</button>`:'')+P.map(d=>{const x=parse(d);return`<button aria-pressed="${d===st.pdia}" data-d="${d}">${d===HOY?'Hoy':DN[x.getDay()]+' '+x.getDate()}</button>`}).join('');
-  const l=(st.pdia==='atr'?atr:st.avisos.filter(a=>a.tec===st.ptec&&a.fecha===st.pdia&&a.estado!=='cerrado'&&a.estado!=='nohecho'&&a.estado!=='pendrep')).sort((x,y)=>((x.estado!=='pend')-(y.estado!=='pend'))||ord(x,y));
+  const l=(st.pdia==='atr'?atr:st.avisos.filter(a=>a.tec===st.ptec&&a.fecha===st.pdia&&a.estado!=='cerrado'&&a.estado!=='nohecho')).sort((x,y)=>((x.estado!=='pend')-(y.estado!=='pend'))||ord(x,y));
   let almPuesto=st.pdia==='atr',antesAlm=false;
   $('plist').innerHTML=l.map(a=>{const h=a.estado!=='pend';if(!h&&a.hora&&a.hora<ALM[0])antesAlm=true;const sep=(!almPuesto&&antesAlm&&!h&&a.hora&&a.hora>=ALM[1])?(almPuesto=true,'<div class="palm">☕ Almuerzo 🥪</div>'):'';
     if(st.noId===a.id){const p=st.noModo==='pendrep';return`<div class="pa"><b>${esc(linea1(a.texto))}</b><label class="nol">${p?'¿Qué falta para terminarlo?':'¿Por qué no se ha hecho?'}<input id="motivo" placeholder="${p?'Falta pieza, volver por la tarde…':'No estaba, no abría…'}"></label><div class="bt"><button data-nocan="1">Cancelar</button><button class="env${p?' envp':''}" data-noenv="${a.id}">Enviar a la oficina</button></div></div>`}
+    if(a.estado==='pendrep')return sep+`<div class="pa pend2"><div class="pendt">⏳ Pendiente: ${esc(a.motivo||'')}</div>${a.hora?`<div class="hr">${esc(a.hora)}</div>`:''}${a.emp?`<div class="ptg">${esc(etiqueta(a))}</div>`:''}<p class="tx">${telLinks(esc(a.texto.trim()))}</p><div class="bt"><button class="car" data-car="${a.id}" aria-label="Ir con el coche">🚗</button><button data-despend="${a.id}">Quitar pendiente</button></div></div>`;
     return sep+`<div class="pa${h?' done':''}">${h?'<div class="hecho">✓ Realizado</div>':''}${st.pdia==='atr'?`<div class="atrd">Era para el ${parse(a.fecha).getDate()}/${parse(a.fecha).getMonth()+1}</div>`:''}${a.hora?`<div class="hr">${esc(a.hora)}</div>`:''}${a.emp?`<div class="ptg">${esc(etiqueta(a))}</div>`:''}<p class="tx">${telLinks(esc(a.texto.trim()))}</p>${a.flash?`<div class="msg">Muestra: aquí se abre ${a.flash==='certificado'?'la revisión':'el parte'} con los datos del aviso. Abrirlo no marca nada: el aviso se marca como realizado solo cuando lo envías al cliente.</div>`:''}${a.estado==='cola'?'<div class="pend">Realizado · aún no ha llegado a la oficina</div>':''}<div class="bt"><button class="car" data-car="${a.id}" aria-label="Ir con el coche">🚗</button><button data-hecho="${a.id}">${h?'✓ Realizado · deshacer':'Realizado'}</button>${h?'':`<button class="prb2" data-pend="${a.id}">Pendiente</button><button class="nob" data-no="${a.id}">No hecho</button>`}</div>${accion(a)}</div>`}).join('')||'<div style="padding:20px;color:#5b6b7c;text-align:center">Sin avisos este día</div>';
 }
 const TXT={retraso:'El técnico marca «Realizado» en su móvil y la oficina lo ve unas horas después, sin la hora a la que se marcó.',dia:'Todo lo realizado durante el día llega a la oficina de golpe por la noche, sin horas.',mano:'Nada llega solo: el técnico pulsa «Enviar a oficina» cuando quiere (por ejemplo, al acabar la jornada).'};
@@ -547,6 +550,7 @@ $('ptec').onchange=e=>{st.ptec=e.target.value;all()};
 $('ptabs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){st.pdia=b.dataset.d;all()}};
 $('plist').onclick=e=>{
   const h=e.target.closest('[data-hecho]');if(h){const a=st.avisos.find(x=>x.id==h.dataset.hecho);a.estado=a.estado==='pend'?'ok':'pend';return all()}
+  const dp=e.target.closest('[data-despend]');if(dp){const a=st.avisos.find(x=>x.id==dp.dataset.despend);a.estado='pend';a.motivo='';return all()}
   const pd=e.target.closest('[data-pend]');if(pd){st.noId=+pd.dataset.pend;st.noModo='pendrep';all();const i=$('motivo');if(i)i.focus();return}
   const n=e.target.closest('[data-no]');if(n){st.noId=+n.dataset.no;st.noModo='nohecho';all();const i=$('motivo');if(i)i.focus();return}
   if(e.target.closest('[data-nocan]')){st.noId=null;return all()}
