@@ -59,6 +59,9 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 .leg button{min-height:36px;font-size:14px;padding:0 10px 0 8px;display:flex;gap:6px;align-items:center}
 .leg button i{width:12px;height:12px;border-radius:50%;background:var(--c)}
 .leg button[aria-pressed=false]{opacity:.45}
+.leg button.sobre{outline:3px dashed var(--fl);outline-offset:2px;opacity:1}
+#colocar[hidden]{display:none!important}
+.g .colcol{background:light-dark(#fff6ef,#231c17)}
 .leg .prb{border-color:#f5cf8a;color:light-dark(#9a5b00,#ffc266);font-weight:600;opacity:1!important}
 .leg .prb[aria-pressed=true]{background:#d98a00;border-color:#d98a00;color:#fff}
 .leg .prb b{background:#d98a00;color:#fff;border-radius:99px;padding:0 7px;font-size:13px}
@@ -124,6 +127,7 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 </style>
 <div class="main">
 <section>
+  <div id="colocar" hidden style="display:flex;flex-wrap:wrap;gap:10px;align-items:center;background:#fff3dc;color:#5c3a00;border:2px dashed #f26a1b;border-radius:12px;padding:10px 14px;margin-bottom:10px;font-size:16px"><span id="coltxt" style="flex:1 1 300px"></span><button type="button" id="colcan">Cancelar</button></div>
   <div class="wrap"><div class="g" id="grid"></div></div>
   <p class="foot" id="resumen"></p>
 </section>
@@ -299,7 +303,7 @@ let st;try{st=JSON.parse(localStorage.getItem(CLAVE_ST))}catch(e){}
 if(REMOTO&&st)st.avisos=[];
 if(!st||!Array.isArray(st.avisos))st={avisos:REMOTO?[]:muestra(),sem:0,vista:'dias',ver:TECS.map(t=>t[0]).concat(''),ptec:'Oscar',pdia:HOY,modo:'retraso'};
 // Al abrir la página se empieza siempre en la semana y el día de hoy
-st.sem=0;st.dia=REF;st.pdia=REF;st.noId=null;if(['norea','pendrep','archivo','buscar'].includes(st.vista))st.vista='dias';st.q='';
+st.sem=0;st.dia=REF;st.pdia=REF;st.noId=null;st.colocar=null;if(['norea','pendrep','archivo','buscar'].includes(st.vista))st.vista='dias';st.q='';
 const save=()=>{
   try{localStorage.setItem(CLAVE_ST,JSON.stringify(REMOTO?{...st,avisos:[]}:st))}catch(e){}
   if(REMOTO)subir();
@@ -381,6 +385,11 @@ function hueco(tec,fecha,h,sin){
 const LISTAS=['norea','pendrep','archivo','buscar'];
 const pendRep=()=>st.avisos.filter(a=>a.estado==='pendrep');
 const sinTilde=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+// Al darle otro día/técnico/hora a un aviso pendiente o no hecho, vuelve a estar pendiente
+function reCitar(a,prev){
+  if(a.estado==='pendrep'){const d=parse(prev.fecha);a.texto+=`\n— Visita ${d.getDate()}/${d.getMonth()+1} ${prev.tec||''}: pendiente (${a.motivo||''})`;a.estado='pend';a.motivo=''}
+  else if(a.estado==='nohecho'){a.estado='pend';a.motivo=''}
+}
 const noRea=()=>st.avisos.filter(a=>a.estado==='nohecho'||(a.estado==='pend'&&a.fecha<HOY));
 const enHora=(a,H)=>{if(!a.hora)return false;const k=+a.hora.slice(0,2);return k===H||(H===8&&k<8)||(H===19&&k>19)};
 const DL=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
@@ -426,6 +435,10 @@ function renderGrid(){
   }
   if(!LISTAS.includes(st.vista))g.style.minWidth='';
   g.innerHTML=h;
+  const col=st.colocar&&st.avisos.find(x=>x.id===st.colocar.id);if(st.colocar&&!col)st.colocar=null;
+  $('colocar').hidden=!col;
+  if(col){$('coltxt').textContent=`Colocando «${linea1(col.texto)}» para ${st.colocar.tec||'Sin asignar'}: pincha la hora en su columna (cambia de día con ‹ ›).`;
+    g.querySelectorAll(`.drop[data-t="${CSS.escape(st.colocar.tec)}"]`).forEach(x=>x.classList.add('colcol'))}
   const ok=vis.filter(a=>a.estado==='ok').length;
   const ayuda={pendrep:'Avisos atendidos que hay que volver a hacer (falta una pieza, volver otro día…). Cuando se pueda, ábrelo y dale otro día o técnico.',archivo:'Avisos cerrados por la oficina, los más nuevos primero. Ábrelos si hay que sacar alguno del archivo.',buscar:'Busca en todos los avisos, de cualquier semana, también en los cerrados. Borra el texto del buscador para volver.',norea:'Aquí están todos los avisos no hechos y los de días pasados sin marcar, de cualquier semana. Ábrelos para darles otro día o técnico.',dias:'Pulsa un día para verlo entero, con una columna por técnico.',tecs:'Arrastra un aviso a otro técnico o a otro día para cambiarlo. Pulsa un hueco vacío para meter un aviso ahí.',dia:'Arrastra un aviso a la columna de otro técnico (o a otra hora) para pasárselo. Pulsa un hueco vacío para meter un aviso ahí.'}[st.vista];
   const nh=vis.filter(a=>a.estado==='nohecho').length,np=vis.filter(a=>a.estado==='pendrep').length,ce=st.avisos.filter(a=>a.estado==='cerrado').length;
@@ -493,6 +506,10 @@ $('fdel').onclick=()=>{const b=$('fdel');if(!b.dataset.seguro){b.dataset.seguro=
 $('dlg').addEventListener('close',()=>{const b=$('fdel');delete b.dataset.seguro;b.textContent='Borrar';if(REMOTO)subir()});
 $('nuevo').onclick=()=>abrir(null);
 $('grid').onclick=e=>{
+  if(st.colocar){const c=e.target.closest('.drop');if(!c||c.dataset.t===undefined||!c.dataset.f)return;
+    const a=st.avisos.find(x=>x.id===st.colocar.id);st.colocar=null;if(!a)return all();
+    const prev={tec:a.tec,fecha:a.fecha};a.tec=c.dataset.t;a.fecha=c.dataset.f;a.hora=c.dataset.h?hueco(a.tec,a.fecha,c.dataset.h,a.id):'';
+    reCitar(a,prev);if(a.tec&&!st.ver.includes(a.tec))st.ver.push(a.tec);return all()}
   const b=e.target.closest('[data-id]');if(b)return abrir(st.avisos.find(a=>a.id==b.dataset.id));
   const dd=e.target.closest('[data-dia]');if(dd){st.dia=dd.dataset.dia;st.pdia=st.dia;st.vista='dia';return all()}
   const c=e.target.closest('.drop');if(c)abrir(null,{f:c.dataset.f,h:c.dataset.h,t:c.dataset.t});
@@ -504,6 +521,15 @@ const mover=n=>{
 };
 // Arrastrar y soltar avisos entre técnicos y horas
 let arr=null;
+$('leg').addEventListener('dragover',e=>{const b=e.target.closest('button[data-t]');if(!b||arr==null)return;e.preventDefault();document.querySelectorAll('.leg .sobre').forEach(x=>x!==b&&x.classList.remove('sobre'));b.classList.add('sobre')});
+$('leg').addEventListener('dragleave',e=>{const b=e.target.closest('button[data-t]');if(b&&!b.contains(e.relatedTarget))b.classList.remove('sobre')});
+$('leg').addEventListener('drop',e=>{
+  const b=e.target.closest('button[data-t]');if(!b||arr==null)return;e.preventDefault();
+  const t=b.dataset.t,id=arr;arr=null;if(!st.avisos.some(a=>a.id===id))return;
+  st.colocar={id,tec:t};if(!st.ver.includes(t))st.ver.push(t);
+  if(LISTAS.includes(st.vista))st.vistaAnt=st.vistaAnt||'dias';st.vista='dia';st.q='';$('busca').value='';if(!st.dia||st.dia<REF)st.dia=REF;all();
+});
+$('colcan').onclick=()=>{st.colocar=null;all()};
 $('grid').addEventListener('dragstart',e=>{const b=e.target.closest('[data-id]');if(!b)return;arr=+b.dataset.id;e.dataTransfer.effectAllowed='move';try{e.dataTransfer.setData('text/plain',String(arr))}catch(_){}});
 $('grid').addEventListener('dragover',e=>{const c=e.target.closest('.drop');if(!c||arr==null)return;e.preventDefault();document.querySelectorAll('.drop.sobre').forEach(x=>x!==c&&x.classList.remove('sobre'));c.classList.add('sobre')});
 $('grid').addEventListener('dragleave',e=>{const c=e.target.closest('.drop');if(c&&!c.contains(e.relatedTarget))c.classList.remove('sobre')});
@@ -517,14 +543,13 @@ $('grid').addEventListener('drop',e=>{
   if(c.dataset.h!==undefined&&c.dataset.h!==(a.hora?a.hora.slice(0,2)+':00':''))a.hora=c.dataset.h?hueco(a.tec,a.fecha,c.dataset.h,a.id):'';
   else if(a.hora&&st.avisos.some(x=>x.id!==a.id&&x.tec===a.tec&&x.fecha===a.fecha&&x.hora===a.hora))a.hora=hueco(a.tec,a.fecha,a.hora,a.id);
   if(enAlmuerzo(a.hora))a.hora=hueco(a.tec,a.fecha,ALM[1],a.id);
-  if(a.estado==='pendrep'&&antes!==a.tec+a.fecha+a.hora){const d=parse(prev.fecha);a.texto+=`\n— Visita ${d.getDate()}/${d.getMonth()+1} ${prev.tec||''}: pendiente (${a.motivo||''})`;a.estado='pend';a.motivo=''}
-  if(a.estado==='nohecho'&&antes!==a.tec+a.fecha+a.hora){a.estado='pend';a.motivo=''}
+  if(antes!==a.tec+a.fecha+a.hora)reCitar(a,prev);
   if(a.tec&&!st.ver.includes(a.tec))st.ver.push(a.tec);
   all();
 });
 $('prev').onclick=()=>mover(-1);$('next').onclick=()=>mover(1);
 $('hoyb').onclick=()=>{st.sem=0;st.dia=REF;st.pdia=REF;all()};
-document.querySelector('.seg').onclick=e=>{const b=e.target.closest('[data-v]');if(b){st.vista=b.dataset.v;st.q='';$('busca').value='';all()}};
+document.querySelector('.seg').onclick=e=>{const b=e.target.closest('[data-v]');if(b){if(b.dataset.v!=='dia')st.colocar=null;st.vista=b.dataset.v;st.q='';$('busca').value='';all()}};
 $('busca').oninput=()=>{const q=$('busca').value.trim();if(q){if(!LISTAS.includes(st.vista))st.vistaAnt=st.vista;st.vista='buscar';st.q=q}else if(st.vista==='buscar'){st.vista=st.vistaAnt||'dias';st.q=''}all()};
 const impDia=()=>{const x=parse(st.dia);return{tit:`${DL[x.getDay()]} ${x.getDate()} de ${MN[x.getMonth()]}`,dv:st.avisos.filter(a=>a.fecha===st.dia&&a.estado!=='cerrado').sort(ord)}};
 $('imp').onclick=()=>{
