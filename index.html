@@ -595,7 +595,7 @@ $('fclave').addEventListener('submit',e=>{
   $('dclave').close();estadoSync('Cargando…');traer();
 });
 if(REMOTO){
-  $('banda').textContent='PRUEBA – los avisos se comparten entre la oficina, pero todavía no llegan a los técnicos. Seguid usando To Do.';
+  $('banda').remove();
   all();
   if(!clave)pedirClave();else{estadoSync('Cargando…');traer()}
   setInterval(traer,20000);

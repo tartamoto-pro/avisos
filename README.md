@@ -1,8 +1,8 @@
 # Avisos Butanhogar
 
-Página de la oficina para meter avisos y asignarlos a los técnicos (en pruebas).
+Página de la oficina para meter avisos y asignarlos a los técnicos.
 
 https://tartamoto-pro.github.io/avisos/
 
 - `index.html`: la página.
-- `apps-script/Code.gs`: el script de la hoja de Google donde se guardan los avisos compartidos.
+- `apps-script/Code.gs`: el script de la hoja de Google donde se guardan los avisos.
