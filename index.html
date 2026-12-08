@@ -249,6 +249,59 @@ form.f{max-height:92vh;overflow:auto;padding:18px;display:grid;grid-template-col
   <div class="act"><button type="button" class="del" id="fdel">Borrar</button><button type="button" id="fcer">Cerrar aviso</button><button type="button" id="fcan">Cancelar</button><button class="pri">Guardar</button></div>
 </form></dialog>
 
+
+<style id="v2">
+/* ===== Versión 2: más limpia ===== */
+:root{--r:14px;--sh:0 1px 2px rgba(11,45,67,.06),0 4px 14px rgba(11,45,67,.06)}
+body{background:light-dark(linear-gradient(180deg,#eef2f7 0,#f6f8fb 320px),#0e1520)}
+header.marca{background:transparent;border-bottom:2px solid #ffbd59;min-height:0;padding:6px max(3vw,14px) 5px;align-items:center}
+header.marca .sol{width:110px;height:110px;left:-52px;top:-62px}
+header.marca img{height:28px}
+header.marca h1{margin:3px 0 0;font-size:.62rem;letter-spacing:.34em;padding-left:.34em}
+header.marca .der{right:max(3vw,14px)}
+header.marca label{display:flex;align-items:center;gap:8px}
+header.marca .nuevo{min-height:38px;background:linear-gradient(180deg,#ff8a3d,#f26a1b);border:0;color:#fff;border-radius:12px;padding:0 16px;box-shadow:0 2px 8px rgba(242,106,27,.35)}
+header.marca select{min-height:36px}
+@media(max-width:760px){header.marca .der{margin-top:6px}}
+.ctl{padding-top:10px}
+.ctl h2{font-size:28px;letter-spacing:-.01em}
+.ctl button,.ctl input{min-height:42px}
+.nav button{background:var(--card)}
+.seg{background:light-dark(#e3e9f0,#1f2a38)}
+.seg button[aria-pressed=true]{color:var(--ink);box-shadow:0 1px 2px #0002,0 2px 6px #0001}
+.leg{gap:8px}
+.leg button{border-radius:99px;min-height:34px;padding:0 12px 0 10px;background:var(--card);box-shadow:0 1px 2px rgba(11,45,67,.05)}
+.leg button i{width:10px;height:10px;box-shadow:0 0 0 3px color-mix(in srgb,var(--c) 22%,transparent)}
+.leg .prb,.leg .nrb,.leg .arb{border-radius:99px}
+.wrap{border:0;border-radius:var(--r);box-shadow:var(--sh)}
+.g>div{border-color:light-dark(#edf0f4,#243140)}
+.g .hh{background:light-dark(#f8fafc,#18222f)}
+.g .hh b{font-size:20px;letter-spacing:0}
+.g .hoy{background:light-dark(#fff4ec,#2a1f17)!important;box-shadow:inset 0 3px 0 #f26a1b}
+.g .hoy b{background:#f26a1b}
+.sum{padding:10px;border-radius:10px;transition:background .15s}
+.sum .n{font-size:34px}
+.pila{display:flex;gap:2px;height:6px;border-radius:99px;overflow:hidden;margin:8px 0 4px;background:var(--line)}
+.pila span{background:var(--c)}
+.sum ul{gap:4px}
+.sum li{padding:1px 0}
+.sum li em{background:light-dark(#eef2f6,#223042);border-radius:99px;min-width:24px;text-align:center;font-size:13px;padding:0 6px}
+.sum .ver{display:inline-block;margin-top:4px;padding:4px 10px;border-radius:99px;background:light-dark(#fff1e6,#2e2118)}
+.av{background:var(--card);border-left-width:4px;border-radius:8px;box-shadow:0 1px 2px rgba(11,45,67,.08);padding:5px 8px;transition:transform .12s,box-shadow .12s;background-image:linear-gradient(90deg,color-mix(in srgb,var(--c) 10%,transparent),transparent 70%)}
+.av:hover{transform:translateY(-1px);box-shadow:0 3px 10px rgba(11,45,67,.14)}
+.av .tg{text-transform:uppercase;font-size:11px;letter-spacing:.04em}
+.av .prt,.av .no{display:inline-block!important;border-radius:6px;padding:1px 6px;margin-bottom:2px}
+.av .prt{background:light-dark(#fff3dc,#33291a)}
+.av .no{background:light-dark(#fdeaea,#3a1c1c)}
+.g .lab{font-variant-numeric:tabular-nums}
+.g .almf{border-radius:0;font-size:13px;letter-spacing:.02em}
+.foot{text-align:center}
+dialog{border-radius:18px;box-shadow:0 20px 60px rgba(0,0,0,.25)}
+dialog::backdrop{background:rgba(11,45,67,.45);backdrop-filter:blur(3px)}
+.f h2{font-size:28px}
+.f textarea{background:light-dark(#f8fafc,#121b27)}
+.pri{background:linear-gradient(180deg,#ff8a3d,#f26a1b);border:0;box-shadow:0 2px 8px rgba(242,106,27,.3)}
+</style>
 <script>
 {
 const TECS=[['Oscar','#e4572e'],['Fran','#c2185b'],['Mateo','#3a6ea5'],['Rafa','#2a9d8f'],['Álvaro','#c99700'],['Mario','#7b5a3c'],['Pepe','#8e5bb5']];
@@ -430,7 +483,7 @@ function renderGrid(){
     h=S.map(head).join('');
     h+=S.map(d=>{const dv=vis.filter(a=>a.fecha===d),ok=dv.filter(a=>a.estado==='ok').length;
       const filas=[...TECS.map(t=>t[0]),''].map(t=>[t,dv.filter(a=>a.tec===t).length]).filter(r=>r[1]);
-      return`<div class="${pasado(d).trim()}"><button class="sum" data-dia="${d}"><div class="n">${dv.length} <small>aviso${dv.length===1?'':'s'}${ok?' · '+ok+' ✓':''}</small></div><ul>${filas.map(([t,n])=>`<li style="--c:${COL[t]}"><i></i>${t||'Sin asignar'}<em>${n}</em></li>`).join('')}</ul><span class="ver">Ver el día ›</span></button></div>`}).join('');
+      return`<div class="${pasado(d).trim()}"><button class="sum" data-dia="${d}"><div class="n">${dv.length} <small>aviso${dv.length===1?'':'s'}${ok?' · '+ok+' ✓':''}</small></div><div class="pila" aria-hidden="true">${filas.map(([t,n])=>`<span style="--c:${COL[t]};flex:${n}"></span>`).join('')}</div><ul>${filas.map(([t,n])=>`<li style="--c:${COL[t]}"><i></i>${t||'Sin asignar'}<em>${n}</em></li>`).join('')}</ul><span class="ver">Ver el día ›</span></button></div>`}).join('');
   }else{
     g.style.gridTemplateColumns='140px repeat(6,minmax(0,1fr))';
     h='<div class="hh lab"></div>'+S.map(head).join('');
