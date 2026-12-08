@@ -86,7 +86,7 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 <div class="leg" id="leg" aria-label="Mostrar técnicos"></div>
 
 <style>
-.main{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;padding:0 max(3vw,14px) 30px;align-items:start}
+.main{display:grid;grid-template-columns:minmax(0,1fr);gap:20px;padding:0 max(3vw,14px) 30px;align-items:start}
 @media(max-width:1020px){.main{grid-template-columns:minmax(0,1fr)}}
 .wrap{overflow-x:auto;background:var(--card);border:1px solid var(--line);border-radius:14px}
 .g{display:grid;min-width:820px}
@@ -176,7 +176,7 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 .note select{width:100%;min-height:44px;border-radius:10px;border:1px solid var(--line);background:var(--card);padding:0 10px;margin:6px 0 10px;font-size:16px}
 .note p{margin:0 0 8px;color:var(--mut)}
 </style>
-<aside class="side">
+<aside class="side" hidden style="display:none">
   <h2 class="hd">Así lo ve el técnico</h2>
   <div class="phone"><div class="scr">
     <div class="ph"><div class="hd" style="font-size:20px">Certificados · Avisos</div><select id="ptec" aria-label="Técnico"></select></div>
@@ -243,6 +243,8 @@ form.f{max-height:92vh;overflow:auto;padding:18px;display:grid;grid-template-col
   <label class="tec">Técnico<select name="tec"></select></label>
   <label>Día<input name="fecha" type="date" required></label>
   <label>Hora<input name="hora" type="time"></label>
+  <div class="w" id="festw"><span class="cl">Estado</span><div class="chips" id="festc"></div></div>
+  <label class="w" id="fmotw">Motivo<input id="fmot" placeholder="Falta pieza, no estaba, volver por la tarde…"></label>
   <p class="w est" id="fest"></p>
   <div class="act"><button type="button" class="del" id="fdel">Borrar</button><button type="button" id="fcer">Cerrar aviso</button><button type="button" id="fcan">Cancelar</button><button class="pri">Guardar</button></div>
 </form></dialog>
@@ -357,7 +359,12 @@ function pedirClave(err){
   if(!dc.open)dc.showModal();
 }
 const $=id=>document.getElementById(id);
-let editId=null,fEmp='',fTipos=[];
+let editId=null,fEmp='',fTipos=[],fEst='pend';
+const ESTADOS=[['pend','Por hacer'],['ok','✓ Realizado'],['pendrep','⏳ Pendiente de volver'],['nohecho','✗ No hecho']];
+function chipsEst(){
+  $('festc').innerHTML=ESTADOS.map(([k,t])=>`<button type="button" data-es="${k}" aria-pressed="${k===fEst}">${t}</button>`).join('');
+  $('fmotw').style.display=fEst==='pendrep'||fEst==='nohecho'?'':'none';
+}
 function chips(){
   $('femp').innerHTML=['',...Object.keys(EMP)].map(k=>`<button type="button" data-e="${k}" aria-pressed="${k===fEmp}">${k||'Sin etiqueta'}</button>`).join('');
   const t=EMP[fEmp]||[];$('ftipow').style.display=t.length?'':'none';
@@ -484,6 +491,7 @@ function abrir(a,pre={}){
   const S=semana(),v=a||{texto:'',tec:pre.t??'',fecha:pre.f||(st.vista==='dia'?st.dia:(S.includes(REF)?REF:S[0])),hora:pre.h?hueco(pre.t??'',pre.f,pre.h):''};
   f.texto.value=v.texto;f.tec.value=v.tec;f.fecha.value=v.fecha;f.hora.value=v.hora;
   fEmp=v.emp||'';fTipos=v.tipo?v.tipo.split(' + '):[];chips();
+  fEst=a?a.estado:'pend';$('fmot').value=a&&a.motivo||'';$('festw').style.display=a&&a.estado!=='cerrado'?'':'none';chipsEst();if(!a||a.estado==='cerrado')$('fmotw').style.display='none';
   const E={cerrado:'Cerrado: está en el archivo.',pend:'',cola:'',ok:'✓ Realizado por el técnico. Revísalo y ciérralo para que pase al archivo.',pendrep:'⏳ Pendiente de volver: '+(a&&a.motivo||'')+'. Cuando se pueda, cámbiale el día o el técnico y guarda para volver a citarlo.',nohecho:'✗ No hecho: '+(a&&a.motivo||'')+'. Cámbiale el día o el técnico y guarda para volver a citarlo.'};
   $('fest').textContent=a?E[a.estado]||'':'';$('fest').style.color=a&&a.estado==='nohecho'?'#c62828':a&&a.estado==='pendrep'?'#9a5b00':'var(--ok)';
   $('fcer').style.display=a&&(a.estado==='ok'||a.estado==='cerrado')?'':'none';$('fcer').textContent=a&&a.estado==='cerrado'?'Sacar del archivo':'Cerrar aviso';
@@ -491,13 +499,20 @@ function abrir(a,pre={}){
 }
 $('frm').addEventListener('submit',e=>{
   e.preventDefault();const f=e.target;if(enAlmuerzo(f.hora.value)){$('fest').style.color='#c62828';$('fest').textContent='☕ De 9:45 a 10:15 es la hora del almuerzo. Pon el aviso a otra hora.';f.hora.focus();return}const o={texto:f.texto.value.trim(),tec:f.tec.value,fecha:f.fecha.value,hora:f.hora.value,emp:fEmp,tipo:fTipos.filter(t=>(EMP[fEmp]||[]).includes(t)).join(' + ')};
-  if(editId){const a=st.avisos.find(x=>x.id===editId);const cambia=a.fecha!==o.fecha||a.tec!==o.tec||a.hora!==o.hora;if(a.estado==='nohecho'&&cambia){o.estado='pend';o.motivo=''}
+  if(editId){const a0=st.avisos.find(x=>x.id===editId);
+    if(a0.estado!=='cerrado'&&(fEst!==a0.estado||((fEst==='pendrep'||fEst==='nohecho')&&$('fmot').value.trim()!==a0.motivo))){
+      o.estado=fEst;o.motivo=fEst==='pendrep'||fEst==='nohecho'?($('fmot').value.trim()||'Sin motivo'):'';
+      Object.assign(a0,o);editId=-1;}
+  }
+  if(editId===-1){}
+  else if(editId){const a=st.avisos.find(x=>x.id===editId);const cambia=a.fecha!==o.fecha||a.tec!==o.tec||a.hora!==o.hora;if(a.estado==='nohecho'&&cambia){o.estado='pend';o.motivo=''}
   if(a.estado==='pendrep'&&cambia){const d=parse(a.fecha);o.texto=o.texto+`\n— Visita ${d.getDate()}/${d.getMonth()+1} ${a.tec||''}: pendiente (${a.motivo||''})`;o.estado='pend';o.motivo=''}Object.assign(a,o)}
   else st.avisos.push({...o,id:Date.now()*1000+Math.floor(Math.random()*1000),estado:'pend',por:$('who').value});
   const l=lunes(parse(o.fecha)),l0=lunes(ref);st.sem=Math.round((l-l0)/6048e5);
   if(!st.ver.includes(o.tec))st.ver.push(o.tec);
   $('dlg').close();all();
 });
+$('festc').onclick=e=>{const b=e.target.closest('[data-es]');if(b){fEst=b.dataset.es;chipsEst();if($('fmotw').style.display!=='none')$('fmot').focus()}};
 $('femp').onclick=e=>{const b=e.target.closest('[data-e]');if(b){fEmp=b.dataset.e;fTipos=fTipos.filter(t=>(EMP[fEmp]||[]).includes(t));chips()}};
 $('ftipo').onclick=e=>{const b=e.target.closest('[data-t]');if(b){const t=b.dataset.t;fTipos=fTipos.includes(t)?fTipos.filter(x=>x!==t):[...fTipos,t];chips()}};
 $('fcan').onclick=()=>$('dlg').close();
