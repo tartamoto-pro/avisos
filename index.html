@@ -74,6 +74,7 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 .espc.esp4 .av{background-color:light-dark(#fff3f3,#2a1616)}
 .nrf.esp0{color:#2e7d32}.nrf.esp1{color:light-dark(#8a6d00,#f2d15c)}.nrf.esp2{color:light-dark(#b85a00,#ffb066)}.nrf.esp3{color:#8e44ad}.nrf.esp4{color:#c62828}
 .nrf .urg{display:inline-block;background:light-dark(#0b2d43,#cfe0ee);color:light-dark(#fff,#0b2d43);border-radius:6px;padding:0 6px;font-size:11px}
+.nrsub{font-size:12px;color:var(--muted);margin:-4px 0 8px}
 .leg .asb{margin-left:auto;border-color:#b9d3ee;color:light-dark(#0b3d6e,#9cc7f2);font-weight:600;opacity:1!important}
 .leg .asb[aria-pressed=true]{background:#0b3d6e;border-color:#0b3d6e;color:#fff}
 .leg .asb b{background:#0b3d6e;color:#fff;border-radius:99px;padding:0 7px;font-size:13px}
@@ -476,7 +477,9 @@ const entro=a=>{const d=new Date(Math.floor(a.id/1000));return a.id>1e15&&!isNaN
 /* cuánto lleva esperando un aviso por asignar, en 5 colores: verde, amarillo, naranja, morado y rojo (el que más lleva)
    averías de Butanhogar o Repsol: 1, 2, 3 y 5 días · el resto: 2, 4, 7 y 10 días */
 const esAveria=a=>/^(butanhogar|repsol)$/i.test(a.emp||'')&&/aver/i.test(a.tipo||'')||!a.tipo&&!/^(redexis|otros)$/i.test(a.emp||'')&&/aver[ií]a|no enciende|no funciona|no calienta|fuga/i.test(a.texto||'');
-const espera=a=>{if(!(a.id>1e15))return null;const ms=Date.now()-Math.floor(a.id/1000),h=ms/36e5,d=h/24;
+/* desde cuándo espera: los nuevos, desde que se metieron; los pendientes y no realizados, desde el día de la visita */
+const desde=a=>(a.estado==='pendrep'||a.estado==='nohecho'||(a.fecha&&a.fecha<HOY&&a.tec))&&a.fecha?parse(a.fecha).getTime()+9*36e5:a.id>1e15?Math.floor(a.id/1000):0;
+const espera=a=>{const t0=desde(a);if(!t0)return null;const ms=Math.max(0,Date.now()-t0),h=ms/36e5,d=h/24;
   const txt=h<1?'hace menos de 1 hora':h<24?`hace ${Math.floor(h)} hora${Math.floor(h)===1?'':'s'}`:`hace ${Math.floor(d)} día${Math.floor(d)===1?'':'s'}`;
   const L=esAveria(a)?[1,2,3,5]:[2,4,7,10];return{txt,niv:L.filter(x=>d>=x).length}};
 const porAsig=()=>st.avisos.filter(a=>(a.estado==='pend'||a.estado==='cola')&&(!a.tec||!a.fecha));
@@ -496,7 +499,16 @@ function renderGrid(){
   const l0=parse(S[0]),l5=parse(S[S.length-1]);
   $('semana').textContent=`${l0.getDate()} ${l0.getMonth()!==l5.getMonth()?MN[l0.getMonth()]+' ':''}– ${l5.getDate()} de ${MN[l5.getMonth()]} de ${l5.getFullYear()}`;
   let h='';
-  if(LISTAS.includes(st.vista)){
+  if(st.vista==='porasig'){
+    $('semana').textContent='Por asignar';
+    g.style.gridTemplateColumns='repeat(auto-fit,minmax(260px,1fr))';
+    const nuevos=porAsig(),pr=pendRep(),nr=noRea().filter(a=>a.tec&&a.fecha);
+    const col=(tit,sub,color,l)=>`<div class="nrcol" style="border-top:4px solid ${color}"><h3 class="hd">${tit}<span>${l.length}</span></h3><div class="nrsub">${sub}</div>${l.sort((x,y)=>desde(y)-desde(x)).map(a=>{const e=espera(a),av=esAveria(a),x=a.fecha?parse(a.fecha):null;
+      const vuelta=a.estado!=='pend'||!!(a.tec&&a.fecha),info=[x?(a.estado==='pend'&&!a.tec?'':'visita ')+DN[x.getDay()]+' '+x.getDate()+'/'+(x.getMonth()+1):'sin día',a.tec?esc(a.tec):'sin técnico',!vuelta&&a.por?esc(a.por):''].filter(Boolean).join(' · ');
+      return`<div class="nrf esp${e?e.niv:0}">${av?'<span class="urg">🔧 Avería</span> ':''}${e?'⏱ '+e.txt+' · ':''}${info}</div><div class="espc esp${e?e.niv:0}">`+card(a)+'</div>'}).join('')||'<p class="nrsub">Ninguno.</p>'}</div>`;
+    h=col('📞 Nuevos','Entrados por teléfono, sin técnico o sin día','#0b3d6e',nuevos)+col('⏳ Pendientes de volver','Falta una pieza o terminar algo','#d98a00',pr)+col('✗ No realizados','No estaban, no dio tiempo o se pasó el día sin marcar','#c62828',nr);
+    g.style.minWidth='0';
+  }else if(LISTAS.includes(st.vista)){
     const q=sinTilde(st.q||'');
     const l=(st.vista==='porasig'?porAsig().filter(a=>st.ver.includes(a.tec)||!a.fecha):st.vista==='norea'?noRea():st.vista==='pendrep'?pendRep():st.vista==='archivo'?st.avisos.filter(a=>a.estado==='cerrado'):st.avisos.filter(a=>sinTilde([a.texto,a.tec,a.emp,a.tipo,a.motivo,a.por].join(' ')).includes(q))).filter(a=>st.vista==='porasig'||st.ver.includes(a.tec));
     const desc=!['porasig','norea','pendrep'].includes(st.vista);
@@ -537,14 +549,14 @@ function renderGrid(){
   if(col){$('coltxt').textContent=`Colocando «${linea1(col.texto)}» para ${st.colocar.tec||'Sin asignar'}: pincha la hora en su columna (cambia de día con ‹ ›).`;
     g.querySelectorAll(`.drop[data-t="${CSS.escape(st.colocar.tec)}"]`).forEach(x=>x.classList.add('colcol'))}
   const ok=vis.filter(a=>a.estado==='ok').length;
-  const ayuda={porasig:'Avisos que han entrado por teléfono y todavía no tienen técnico o día. Ábrelos y elige técnico y día para que pasen a la agenda. Con «+ Nuevo aviso» desde aquí, el aviso entra sin técnico ni día.',pendrep:'Avisos atendidos que hay que volver a hacer (falta una pieza, volver otro día…). Cuando se pueda, ábrelo y dale otro día o técnico.',archivo:'Avisos cerrados por la oficina, los más nuevos primero. Ábrelos si hay que sacar alguno del archivo.',buscar:'Busca en todos los avisos, de cualquier semana, también en los cerrados. Borra el texto del buscador para volver.',norea:'Aquí están todos los avisos no hechos y los de días pasados sin marcar, de cualquier semana. Ábrelos para darles otro día o técnico.',dias:'Pulsa un día para verlo entero, con una columna por técnico.',tecs:'Arrastra un aviso a otro técnico o a otro día para cambiarlo. Pulsa un hueco vacío para meter un aviso ahí.',dia:'Arrastra un aviso a la columna de otro técnico (o a otra hora) para pasárselo. Pulsa un hueco vacío para meter un aviso ahí.'}[st.vista];
+  const ayuda={porasig:'Todo lo que hay que dar a un técnico: los nuevos que entran por teléfono, los que hay que volver a terminar y los no realizados. Los más nuevos arriba; el color dice lo que lleva esperando (verde, amarillo, naranja, morado y rojo). Ábrelos y elige técnico y día para que pasen a la agenda. Con «+ Nuevo aviso» desde aquí, el aviso entra sin técnico ni día.',pendrep:'Avisos atendidos que hay que volver a hacer (falta una pieza, volver otro día…). Cuando se pueda, ábrelo y dale otro día o técnico.',archivo:'Avisos cerrados por la oficina, los más nuevos primero. Ábrelos si hay que sacar alguno del archivo.',buscar:'Busca en todos los avisos, de cualquier semana, también en los cerrados. Borra el texto del buscador para volver.',norea:'Aquí están todos los avisos no hechos y los de días pasados sin marcar, de cualquier semana. Ábrelos para darles otro día o técnico.',dias:'Pulsa un día para verlo entero, con una columna por técnico.',tecs:'Arrastra un aviso a otro técnico o a otro día para cambiarlo. Pulsa un hueco vacío para meter un aviso ahí.',dia:'Arrastra un aviso a la columna de otro técnico (o a otra hora) para pasárselo. Pulsa un hueco vacío para meter un aviso ahí.'}[st.vista];
   const nh=vis.filter(a=>a.estado==='nohecho').length,np=vis.filter(a=>a.estado==='pendrep').length,ce=st.avisos.filter(a=>a.estado==='cerrado').length;
   if(LISTAS.includes(st.vista)){$('resumen').textContent=ayuda;return}
   const pl=(n,u,v)=>n+' '+(n===1?u:v);
   $('resumen').textContent=`${pl(vis.length,'aviso','avisos')} esta semana · ${pl(ok,'realizado','realizados')} por cerrar · ${pl(nh,'no hecho','no hechos')} para volver a citar · ${pl(np,'pendiente','pendientes')} de volver · ${pl(ce,'cerrado','cerrados')} en el archivo. ${ayuda}`;
 }
 function renderLeg(){
-  $('leg').innerHTML=TECS.map(([t,c])=>`<button style="--c:${c}" data-t="${t}" aria-pressed="${st.ver.includes(t)}"><i></i>${t}</button>`).join('')+`<button style="--c:#f26a1b" data-t="" aria-pressed="${st.ver.includes('')}"><i></i>Sin asignar</button>`+`<button class="asb" data-as="1" aria-pressed="${st.vista==='porasig'}">📥 Por asignar${porAsig().length?' <b>'+porAsig().length+'</b>':''}</button>`+`<button class="nrb" data-nr="1" aria-pressed="${st.vista==='norea'}">No realizados${noRea().length?' <b>'+noRea().length+'</b>':''}</button>` +`<button class="prb" data-pr="1" aria-pressed="${st.vista==='pendrep'}">Pendientes${pendRep().length?' <b>'+pendRep().length+'</b>':''}</button>`+`<button class="arb" data-ar="1" aria-pressed="${st.vista==='archivo'}">Archivo</button>`;
+  $('leg').innerHTML=TECS.map(([t,c])=>`<button style="--c:${c}" data-t="${t}" aria-pressed="${st.ver.includes(t)}"><i></i>${t}</button>`).join('')+`<button style="--c:#f26a1b" data-t="" aria-pressed="${st.ver.includes('')}"><i></i>Sin asignar</button>`+`<button class="asb" data-as="1" aria-pressed="${st.vista==='porasig'}">📥 Por asignar${(n=>n?' <b>'+n+'</b>':'')(porAsig().length+pendRep().length+noRea().filter(a=>a.tec&&a.fecha).length)}</button>`+`<button class="nrb" data-nr="1" aria-pressed="${st.vista==='norea'}">No realizados${noRea().length?' <b>'+noRea().length+'</b>':''}</button>` +`<button class="prb" data-pr="1" aria-pressed="${st.vista==='pendrep'}">Pendientes${pendRep().length?' <b>'+pendRep().length+'</b>':''}</button>`+`<button class="arb" data-ar="1" aria-pressed="${st.vista==='archivo'}">Archivo</button>`;
   $('nav').style.visibility=LISTAS.includes(st.vista)?'hidden':'';$('imp').style.display=st.vista==='dia'?'':'none';
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.vista));
 }
