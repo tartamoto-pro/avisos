@@ -44,6 +44,7 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
   <h1>AVISOS</h1>
   <div class="der">
     <label>Mete avisos<select id="who"><option>Ángel</option><option>Carlos</option><option>Mónica</option></select></label>
+    <span class="zoom" role="group" aria-label="Tamaño"><button type="button" id="zmenos" aria-label="Más pequeño">A−</button><button type="button" id="zmas" aria-label="Más grande">A+</button></span>
     <button class="nuevo" id="nuevo">+ Nuevo aviso</button>
   </div>
 </header>
@@ -301,7 +302,23 @@ dialog::backdrop{background:rgba(11,45,67,.45);backdrop-filter:blur(3px)}
 .f h2{font-size:28px}
 .f textarea{background:light-dark(#f8fafc,#121b27)}
 .pri{background:linear-gradient(180deg,#ff8a3d,#f26a1b);border:0;box-shadow:0 2px 8px rgba(242,106,27,.3)}
+header.marca .zoom{display:flex}
+header.marca .zoom button{min-height:36px;padding:0 10px;font-weight:700;color:#0b2d43;background:#fff;border:1.5px solid #d9dfe7}
+header.marca .zoom button:first-child{border-radius:10px 0 0 10px;font-size:13px}
+header.marca .zoom button:last-child{border-radius:0 10px 10px 0;margin-left:-1.5px;font-size:16px}
 </style>
+<script>
+/* Tamaño: llena las pantallas grandes (se agranda solo según el ancho) y con A−/A+ se ajusta a mano; se recuerda en cada ordenador */
+(function(){
+  var f=1;try{f=parseFloat(localStorage.getItem('avisos-zoom'))||1}catch(e){}
+  function aplicar(){var base=Math.min(2,Math.max(1,window.innerWidth/1440));document.documentElement.style.zoom=(base*f).toFixed(3)}
+  window.addEventListener('resize',aplicar);aplicar();
+  document.addEventListener('DOMContentLoaded',function(){
+    function cambia(d){f=Math.min(1.6,Math.max(.7,Math.round((f+d)*10)/10));try{localStorage.setItem('avisos-zoom',f)}catch(e){}aplicar()}
+    document.getElementById('zmenos').onclick=function(){cambia(-.1)};document.getElementById('zmas').onclick=function(){cambia(.1)};
+  });
+})();
+</script>
 <script>
 {
 const TECS=[['Oscar','#e4572e'],['Fran','#c2185b'],['Mateo','#3a6ea5'],['Rafa','#2a9d8f'],['Álvaro','#c99700'],['Mario','#7b5a3c'],['Pepe','#8e5bb5']];
@@ -317,7 +334,7 @@ const add=(d,n)=>{const x=new Date(d);x.setDate(x.getDate()+n);return x};
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const hoy=new Date();hoy.setHours(0,0,0,0);const HOY=iso(hoy);
 // Día de trabajo de referencia: hoy, o el lunes si hoy es domingo
-const ref=hoy.getDay()===0?add(hoy,1):new Date(hoy);const REF=iso(ref);
+const ref=hoy.getDay()===0?add(hoy,1):hoy.getDay()===6?add(hoy,2):new Date(hoy);const REF=iso(ref);
 const lunes=d=>add(d,-((d.getDay()+6)%7));
 const linea1=t=>t.split('\n').find(l=>l.trim())||'(sin texto)';
 const tel=t=>(t.match(/[6789]\d{2}[ .]?\d{2,3}[ .]?\d{2,3}[ .]?\d{0,3}/)||[''])[0];
@@ -424,7 +441,7 @@ function chips(){
   $('ftipo').innerHTML=t.map(k=>`<button type="button" data-t="${k}" aria-pressed="${fTipos.includes(k)}">${k}</button>`).join('');
 }
 
-const semana=()=>{const l=add(lunes(ref),7*st.sem);return[0,1,2,3,4,5].map(i=>iso(add(l,i)))};
+const semana=()=>{const l=add(lunes(ref),7*st.sem);return[0,1,2,3,4].map(i=>iso(add(l,i)))};/* de lunes a viernes: los sábados de momento no se trabaja */
 const ord=(x,y)=>(x.hora||'00').localeCompare(y.hora||'00');
 function card(a){
   const t=linea1(a.texto),ok=a.estado==='ok',no=a.estado==='nohecho',pr=a.estado==='pendrep';
@@ -456,7 +473,7 @@ const DL=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 function renderGrid(){
   const S=semana(),vis=st.avisos.filter(a=>a.estado!=='cerrado'&&S.includes(a.fecha)&&st.ver.includes(a.tec));
   const g=$('grid'),pasado=d=>d<HOY?' past':'';
-  const l0=parse(S[0]),l5=parse(S[5]);
+  const l0=parse(S[0]),l5=parse(S[S.length-1]);
   $('semana').textContent=`${l0.getDate()} ${l0.getMonth()!==l5.getMonth()?MN[l0.getMonth()]+' ':''}– ${l5.getDate()} de ${MN[l5.getMonth()]} de ${l5.getFullYear()}`;
   let h='';
   if(LISTAS.includes(st.vista)){
@@ -479,13 +496,13 @@ function renderGrid(){
     h+='<div class="lab">Sin hora</div>'+cols.map(t=>`<div class="drop${pasado(st.dia)}" data-f="${st.dia}" data-h="" data-t="${t}">${dv.filter(a=>a.tec===t&&!a.hora).map(card).join('')}</div>`).join('');
     for(const H of HORAS)h+=(H===10?`<div class="lab alm">9:45</div><div class="almf" style="grid-column:span ${cols.length}">☕ Almuerzo 🥪</div>`:'')+`<div class="lab">${H}:00</div>`+cols.map(t=>`<div class="drop${pasado(st.dia)}" data-f="${st.dia}" data-h="${pad(H)}:00" data-t="${t}">${dv.filter(a=>a.tec===t&&enHora(a,H)).sort(ord).map(card).join('')}</div>`).join('');
   }else if(st.vista==='dias'){
-    g.style.gridTemplateColumns='repeat(6,minmax(0,1fr))';
+    g.style.gridTemplateColumns=`repeat(${S.length},minmax(0,1fr))`;
     h=S.map(head).join('');
     h+=S.map(d=>{const dv=vis.filter(a=>a.fecha===d),ok=dv.filter(a=>a.estado==='ok').length;
       const filas=[...TECS.map(t=>t[0]),''].map(t=>[t,dv.filter(a=>a.tec===t).length]).filter(r=>r[1]);
       return`<div class="${pasado(d).trim()}"><button class="sum" data-dia="${d}"><div class="n">${dv.length} <small>aviso${dv.length===1?'':'s'}${ok?' · '+ok+' ✓':''}</small></div><div class="pila" aria-hidden="true">${filas.map(([t,n])=>`<span style="--c:${COL[t]};flex:${n}"></span>`).join('')}</div><ul>${filas.map(([t,n])=>`<li style="--c:${COL[t]}"><i></i>${t||'Sin asignar'}<em>${n}</em></li>`).join('')}</ul><span class="ver">Ver el día ›</span></button></div>`}).join('');
   }else{
-    g.style.gridTemplateColumns='140px repeat(6,minmax(0,1fr))';
+    g.style.gridTemplateColumns=`140px repeat(${S.length},minmax(0,1fr))`;
     h='<div class="hh lab"></div>'+S.map(head).join('');
     const filas=[...(vis.some(a=>!a.tec)?['']:[]),...TECS.map(t=>t[0]).filter(t=>st.ver.includes(t))];
     for(const t of filas){
@@ -584,7 +601,7 @@ $('grid').onclick=e=>{
 };
 const mover=n=>{
   if(st.vista!=='dia'){st.sem+=n;return all()}
-  let d=parse(st.dia);do{d=add(d,n)}while(d.getDay()===0);
+  let d=parse(st.dia);do{d=add(d,n)}while(d.getDay()===0||d.getDay()===6);
   st.dia=iso(d);st.pdia=st.dia;st.sem=Math.round((lunes(d)-lunes(ref))/6048e5);all();
 };
 // Arrastrar y soltar avisos entre técnicos y horas
