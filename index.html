@@ -68,8 +68,11 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 .leg .prb b{background:#d98a00;color:#fff;border-radius:99px;padding:0 7px;font-size:13px}
 .leg .prb[aria-pressed=true] b{background:#fff;color:#9a5b00}
 .leg .arb{opacity:1!important}.leg .arb[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
-.nrf.esp1{color:light-dark(#9a5b00,#ffc266)}.nrf.esp2{color:#c62828}
-.espc.esp1 .av{box-shadow:0 0 0 2px #f0a030}.espc.esp2 .av{box-shadow:0 0 0 2px #e53935;background-color:light-dark(#fff5f5,#2a1616)}
+/* colores de espera: 0 verde · 1 amarillo · 2 naranja · 3 morado · 4 rojo */
+.espc{--e:#2e9e4f}.espc.esp1{--e:#e0b400}.espc.esp2{--e:#f07c12}.espc.esp3{--e:#8e44ad}.espc.esp4{--e:#d32f2f}
+.espc .av{border-left-color:var(--e)!important;border-left-width:6px;box-shadow:0 0 0 1.5px color-mix(in srgb,var(--e) 70%,transparent)}
+.espc.esp4 .av{background-color:light-dark(#fff3f3,#2a1616)}
+.nrf.esp0{color:#2e7d32}.nrf.esp1{color:light-dark(#8a6d00,#f2d15c)}.nrf.esp2{color:light-dark(#b85a00,#ffb066)}.nrf.esp3{color:#8e44ad}.nrf.esp4{color:#c62828}
 .nrf .urg{display:inline-block;background:#c62828;color:#fff;border-radius:6px;padding:0 6px;font-size:11px}
 .leg .asb{margin-left:auto;border-color:#b9d3ee;color:light-dark(#0b3d6e,#9cc7f2);font-weight:600;opacity:1!important}
 .leg .asb[aria-pressed=true]{background:#0b3d6e;border-color:#0b3d6e;color:#fff}
@@ -470,12 +473,12 @@ const LISTAS=['porasig','norea','pendrep','archivo','buscar'];
 /* Por asignar: avisos que entran por teléfono y aún no tienen técnico o día */
 /* el id lleva la hora en que se metió el aviso */
 const entro=a=>{const d=new Date(Math.floor(a.id/1000));return a.id>1e15&&!isNaN(d)?` · entró el ${d.getDate()}/${d.getMonth()+1} a las ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`:''};
-/* cuánto lleva esperando un aviso por asignar y lo urgente que es:
-   averías de Butanhogar o Repsol: naranja desde 1 día, rojo desde 2 días; el resto: naranja desde 1 día, rojo desde 3 días */
+/* cuánto lleva esperando un aviso por asignar, en 5 colores: verde, amarillo, naranja, morado y rojo (el que más lleva)
+   averías de Butanhogar o Repsol: 1, 2, 3 y 5 días · el resto: 2, 4, 7 y 10 días */
 const esAveria=a=>/^(butanhogar|repsol)$/i.test(a.emp||'')&&/aver/i.test(a.tipo||'')||!a.tipo&&!/^(redexis|otros)$/i.test(a.emp||'')&&/aver[ií]a|no enciende|no funciona|no calienta|fuga/i.test(a.texto||'');
 const espera=a=>{if(!(a.id>1e15))return null;const ms=Date.now()-Math.floor(a.id/1000),h=ms/36e5,d=h/24;
   const txt=h<1?'hace menos de 1 hora':h<24?`hace ${Math.floor(h)} hora${Math.floor(h)===1?'':'s'}`:`hace ${Math.floor(d)} día${Math.floor(d)===1?'':'s'}`;
-  const rojo=esAveria(a)?2:3;return{txt,niv:d>=rojo?2:d>=1?1:0}};
+  const L=esAveria(a)?[1,2,3,5]:[2,4,7,10];return{txt,niv:L.filter(x=>d>=x).length}};
 const porAsig=()=>st.avisos.filter(a=>(a.estado==='pend'||a.estado==='cola')&&(!a.tec||!a.fecha));
 const pendRep=()=>st.avisos.filter(a=>a.estado==='pendrep');
 const sinTilde=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
