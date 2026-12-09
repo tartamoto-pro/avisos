@@ -68,6 +68,9 @@ header.marca .nuevo{border:1.5px solid #ffbd59;background:#fff4e2;color:#0b2d43;
 .leg .prb b{background:#d98a00;color:#fff;border-radius:99px;padding:0 7px;font-size:13px}
 .leg .prb[aria-pressed=true] b{background:#fff;color:#9a5b00}
 .leg .arb{opacity:1!important}.leg .arb[aria-pressed=true]{background:var(--blue);border-color:var(--blue);color:#fff}
+.nrf.esp1{color:light-dark(#9a5b00,#ffc266)}.nrf.esp2{color:#c62828}
+.espc.esp1 .av{box-shadow:0 0 0 2px #f0a030}.espc.esp2 .av{box-shadow:0 0 0 2px #e53935;background-color:light-dark(#fff5f5,#2a1616)}
+.nrf .urg{display:inline-block;background:#c62828;color:#fff;border-radius:6px;padding:0 6px;font-size:11px}
 .leg .asb{margin-left:auto;border-color:#b9d3ee;color:light-dark(#0b3d6e,#9cc7f2);font-weight:600;opacity:1!important}
 .leg .asb[aria-pressed=true]{background:#0b3d6e;border-color:#0b3d6e;color:#fff}
 .leg .asb b{background:#0b3d6e;color:#fff;border-radius:99px;padding:0 7px;font-size:13px}
@@ -467,6 +470,12 @@ const LISTAS=['porasig','norea','pendrep','archivo','buscar'];
 /* Por asignar: avisos que entran por teléfono y aún no tienen técnico o día */
 /* el id lleva la hora en que se metió el aviso */
 const entro=a=>{const d=new Date(Math.floor(a.id/1000));return a.id>1e15&&!isNaN(d)?` · entró el ${d.getDate()}/${d.getMonth()+1} a las ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`:''};
+/* cuánto lleva esperando un aviso por asignar y lo urgente que es:
+   averías de Butanhogar o Repsol: naranja desde 1 día, rojo desde 2 días; el resto: naranja desde 1 día, rojo desde 3 días */
+const esAveria=a=>/^(butanhogar|repsol)$/i.test(a.emp||'')&&/aver/i.test(a.tipo||'')||!a.tipo&&!/^(redexis|otros)$/i.test(a.emp||'')&&/aver[ií]a|no enciende|no funciona|no calienta|fuga/i.test(a.texto||'');
+const espera=a=>{if(!(a.id>1e15))return null;const ms=Date.now()-Math.floor(a.id/1000),h=ms/36e5,d=h/24;
+  const txt=h<1?'hace menos de 1 hora':h<24?`hace ${Math.floor(h)} hora${Math.floor(h)===1?'':'s'}`:`hace ${Math.floor(d)} día${Math.floor(d)===1?'':'s'}`;
+  const rojo=esAveria(a)?2:3;return{txt,niv:d>=rojo?2:d>=1?1:0}};
 const porAsig=()=>st.avisos.filter(a=>(a.estado==='pend'||a.estado==='cola')&&(!a.tec||!a.fecha));
 const pendRep=()=>st.avisos.filter(a=>a.estado==='pendrep');
 const sinTilde=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -492,7 +501,7 @@ function renderGrid(){
     const cols=[...TECS.map(t=>t[0]),''].filter(t=>l.some(a=>a.tec===t));
     g.style.gridTemplateColumns='repeat(auto-fill,minmax(230px,1fr))';
     h=cols.map(t=>{const la=l.filter(a=>a.tec===t).sort((x,y)=>st.vista==='porasig'?x.id-y.id:(desc?y.fecha.localeCompare(x.fecha):x.fecha.localeCompare(y.fecha))||ord(x,y));
-      return`<div class="nrcol" style="border-top:4px solid ${COL[t]}"><h3 class="hd">${t||'Sin asignar'}<span>${la.length}</span></h3>${la.map(a=>{if(!a.fecha)return`<div class="nrf">Sin día${entro(a)}${a.por?' · lo metió '+esc(a.por):''}</div>`+card(a);const x=parse(a.fecha);return`<div class="nrf">${DN[x.getDay()]} ${x.getDate()}/${x.getMonth()+1}${st.vista==='porasig'?' · sin técnico':st.vista==='pendrep'?'':st.vista!=='norea'?(a.estado==='cerrado'?' · cerrado':a.estado==='ok'?' · realizado':''):a.estado==='nohecho'?'':' · sin marcar'}</div>`+card(a)}).join('')}</div>`}).join('')||`<div style="padding:20px;border:0">${st.vista==='porasig'?'No hay avisos por asignar.':st.vista==='norea'?'No hay avisos sin realizar. Todo al día.':st.vista==='pendrep'?'No hay avisos pendientes de volver.':st.vista==='archivo'?'Todavía no hay avisos cerrados.':'No hay ningún aviso con ese texto.'}</div>`;
+      return`<div class="nrcol" style="border-top:4px solid ${COL[t]}"><h3 class="hd">${t||'Sin asignar'}<span>${la.length}</span></h3>${la.map(a=>{if(st.vista==='porasig'){const e=espera(a),av=esAveria(a);return`<div class="nrf esp${e?e.niv:0}">${av?'<span class="urg">🔧 Avería</span> ':''}${e?'⏱ '+e.txt+' · ':''}${a.fecha?(x=>DN[x.getDay()]+' '+x.getDate()+'/'+(x.getMonth()+1)+' · sin técnico')(parse(a.fecha)):'sin día'}${a.por?' · '+esc(a.por):''}</div><div class="espc esp${e?e.niv:0}">`+card(a)+'</div>'}if(!a.fecha)return`<div class="nrf">Sin día${entro(a)}${a.por?' · lo metió '+esc(a.por):''}</div>`+card(a);const x=parse(a.fecha);return`<div class="nrf">${DN[x.getDay()]} ${x.getDate()}/${x.getMonth()+1}${st.vista==='porasig'?' · sin técnico':st.vista==='pendrep'?'':st.vista!=='norea'?(a.estado==='cerrado'?' · cerrado':a.estado==='ok'?' · realizado':''):a.estado==='nohecho'?'':' · sin marcar'}</div>`+card(a)}).join('')}</div>`}).join('')||`<div style="padding:20px;border:0">${st.vista==='porasig'?'No hay avisos por asignar.':st.vista==='norea'?'No hay avisos sin realizar. Todo al día.':st.vista==='pendrep'?'No hay avisos pendientes de volver.':st.vista==='archivo'?'Todavía no hay avisos cerrados.':'No hay ningún aviso con ese texto.'}</div>`;
     g.style.minWidth='0';
   }else if(st.vista==='dia'){
     if(!S.includes(st.dia))st.dia=S.includes(REF)?REF:S[0];
