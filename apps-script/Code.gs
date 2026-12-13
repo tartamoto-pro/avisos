@@ -19,7 +19,7 @@
 var CLAVE = 'cambia-esta-clave';
 
 var HOJA = 'Avisos';
-var COLUMNAS = ['id', 'fecha', 'hora', 'tec', 'emp', 'tipo', 'texto', 'estado', 'motivo', 'por', 'creado', 'cambiado', 'cambiadoPor'];
+var COLUMNAS = ['id', 'fecha', 'hora', 'tec', 'emp', 'tipo', 'texto', 'estado', 'motivo', 'por', 'creado', 'cambiado', 'cambiadoPor', 'coment'];
 
 function hoja_() {
   var libro = SpreadsheetApp.getActiveSpreadsheet();
@@ -31,6 +31,13 @@ function hoja_() {
     h.getRange(1, 1, 1, COLUMNAS.length).setFontWeight('bold');
     // Todo como texto, para que la hoja no convierta fechas, horas ni números.
     h.getRange(1, 1, h.getMaxRows(), COLUMNAS.length).setNumberFormat('@');
+  }
+  // Hojas antiguas: añade el título de la columna nueva de comentarios
+  if (h.getLastColumn() < COLUMNAS.length) {
+    var ini = h.getLastColumn() + 1, nuevas = COLUMNAS.slice(ini - 1);
+    if (h.getMaxColumns() < COLUMNAS.length) h.insertColumnsAfter(h.getMaxColumns(), COLUMNAS.length - h.getMaxColumns());
+    h.getRange(1, ini, 1, nuevas.length).setValues([nuevas]).setFontWeight('bold');
+    h.getRange(1, ini, h.getMaxRows(), nuevas.length).setNumberFormat('@');
   }
   return h;
 }
@@ -79,7 +86,11 @@ function doPost(e) {
         if (c === 'por') return previo && previo[k] ? previo[k] : (a.por || quien);
         if (c === 'cambiado') return ahora;
         if (c === 'cambiadoPor') return quien;
+        // Los comentarios solo se añaden con «comentar» (así nadie borra los de otro sin querer)
+        if (c === 'coment') return previo ? previo[k] : '';
         var v = a[c];
+        // Lo que no se manda se queda como estaba
+        if ((v === undefined || v === null) && previo) return previo[k];
         return v === undefined || v === null ? '' : String(v);
       });
       var r = i >= 0 ? i + 2 : h.getLastRow() + 1;
@@ -89,6 +100,19 @@ function doPost(e) {
       rango.setValues([fila]);
       if (i < 0) ids.push(Number(a.id));
     });
+
+    // Comentario nuevo: se añade al final de los que ya tiene el aviso
+    if (datos.comentar && datos.comentar.id && String(datos.comentar.texto || '').trim()) {
+      var ic = ids.indexOf(Number(datos.comentar.id));
+      if (ic >= 0) {
+        var kc = COLUMNAS.indexOf('coment'), celda = h.getRange(ic + 2, kc + 1);
+        var lista = [];
+        try { lista = JSON.parse(celda.getDisplayValue() || '[]'); } catch (err) { lista = []; }
+        // Los comentarios de los técnicos se guardan solo con el día, sin la hora
+        lista.push({ q: quien, t: datos.comentar.soloDia ? ahora.slice(0, 10) : ahora, x: String(datos.comentar.texto).trim().slice(0, 1000) });
+        celda.setNumberFormat('@'); celda.setValue(JSON.stringify(lista));
+      }
+    }
 
     // Borrar de abajo arriba para que no se muevan las filas.
     var borrar = (datos.borrar || []).map(Number);

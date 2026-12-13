@@ -255,6 +255,9 @@ form.f{max-height:92vh;overflow:auto;padding:18px;display:grid;grid-template-col
   <label class="tec">Técnico<select name="tec"></select></label>
   <label>Día<input name="fecha" type="date"></label>
   <label>Hora<input name="hora" type="time"></label>
+  <div class="w"><span class="cl">Etiquetas <small>(puedes marcar varias)</small></span><div class="chips" id="fetq"></div></div>
+  <div class="w" id="fcomw"><span class="cl">Comentarios <small>(los ve también el técnico en su móvil)</small></span><div id="fcoml" class="coml"></div>
+    <div class="comn"><input id="fcomt" placeholder="Escribe un comentario: el cliente ha llamado, pieza pedida…"><button type="button" id="fcomb">Añadir</button></div></div>
   <div class="w" id="festw"><span class="cl">Estado</span><div class="chips" id="festc"></div></div>
   <label class="w" id="fmotw">Motivo<input id="fmot" placeholder="Falta pieza, no estaba, volver por la tarde…"></label>
   <p class="w est" id="fest"></p>
@@ -317,6 +320,11 @@ header.marca .zoom{display:flex}
 header.marca .zoom button{min-height:36px;padding:0 10px;font-weight:700;color:#0b2d43;background:#fff;border:1.5px solid #d9dfe7}
 header.marca .zoom button:first-child{border-radius:10px 0 0 10px;font-size:13px}
 header.marca .zoom button:last-child{border-radius:0 10px 10px 0;margin-left:-1.5px;font-size:16px}
+.av .ico{display:block;font-size:12px;line-height:1.2;margin:1px 0}
+.coml{max-height:190px;overflow:auto;border:1px solid var(--line);border-radius:10px;padding:6px 8px;background:light-dark(#f8fafc,#121b27);margin:4px 0 6px}
+.com{padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}.com:last-child{border-bottom:0}
+.com small{color:var(--muted)}.com.vac{color:var(--muted)}
+.comn{display:flex;gap:6px}.comn input{flex:1}
 </style>
 <script>
 /* Tamaño: llena las pantallas grandes (se agranda solo según el ancho) y con A−/A+ se ajusta a mano; se recuerda en cada ordenador */
@@ -347,7 +355,7 @@ const hoy=new Date();hoy.setHours(0,0,0,0);const HOY=iso(hoy);
 // Día de trabajo de referencia: hoy, o el lunes si hoy es domingo
 const ref=hoy.getDay()===0?add(hoy,1):hoy.getDay()===6?add(hoy,2):new Date(hoy);const REF=iso(ref);
 const lunes=d=>add(d,-((d.getDay()+6)%7));
-const linea1=t=>t.split('\n').find(l=>l.trim())||'(sin texto)';
+const linea1=t=>sinEtq(t).split('\n').find(l=>l.trim())||'(sin texto)';
 const tel=t=>(t.match(/[6789]\d{2}[ .]?\d{2,3}[ .]?\d{2,3}[ .]?\d{0,3}/)||[''])[0];
 
 function muestra(){
@@ -393,6 +401,16 @@ const save=()=>{
 };
 // ---- Compartir los avisos con la hoja de Google ----
 const CAMPOS=['id','fecha','hora','tec','emp','tipo','texto','estado','motivo','por'];
+/* Etiquetas de color (se marcan al meter o editar el aviso) */
+/* Se guardan al principio del texto del aviso («🔴📞 Pedro Gómez…»): así la hoja no necesita otra columna */
+const ETIQ=[['urg','🔴','Urgente'],['llamar','📞','Avisar antes'],['pieza','🔧','Pieza pedida'],['mayor','👵','Persona mayor'],['cobrar','💶','Cobrar']];
+const ETQ_RE=/^((?:🔴|📞|🔧|👵|💶)+)[ \t]+/u;
+const etiqs=a=>{const m=String(a.texto||'').match(ETQ_RE);return m?ETIQ.filter(e=>m[1].includes(e[1])).map(e=>e[0]):[]};
+const sinEtq=t=>String(t||'').replace(ETQ_RE,'');
+const conEtq=(t,l)=>{const i=ETIQ.filter(e=>l.includes(e[0])).map(e=>e[1]).join('');return(i?i+' ':'')+sinEtq(t)};
+const iconos=a=>etiqs(a).map(k=>ETIQ.find(e=>e[0]===k)[1]).join('');
+/* Comentarios: [{q: quién, t: cuándo, x: texto}] */
+const coments=a=>{try{const l=JSON.parse(a.coment||'[]');return Array.isArray(l)?l:[]}catch(e){return[]}};
 const limpio=a=>{const o={};for(const k of CAMPOS)o[k]=a[k]==null?'':String(a[k]);o.id=Number(a.id);if(o.estado==='cola')o.estado='ok';return o};
 let clave='';try{clave=localStorage.getItem('avisos-clave')||''}catch(e){}
 let base=new Map(),enviando=false,pendiente=false,cargado=false;
@@ -407,7 +425,7 @@ const hayCambios=()=>{const d=diffs();return d.g.length+d.b.length>0};
 const ocupado=()=>document.getElementById('dlg').open||st.noId!=null||(typeof arr!=='undefined'&&arr!=null);
 function cargarServidor(lista){
   const fl=new Map(st.avisos.filter(a=>a.flash).map(a=>[a.id,a.flash]));
-  st.avisos=lista.map(a=>{const l=limpio(a);if(fl.has(l.id))l.flash=fl.get(l.id);return l});
+  st.avisos=lista.map(a=>{const l=limpio(a);l.coment=a.coment||'';if(fl.has(l.id))l.flash=fl.get(l.id);return l});
   base=new Map(st.avisos.map(a=>[a.id,JSON.stringify(limpio(a))]));cargado=true;
 }
 async function traer(){
@@ -440,7 +458,27 @@ function pedirClave(err){
   if(!dc.open)dc.showModal();
 }
 const $=id=>document.getElementById(id);
-let editId=null,fEmp='',fTipos=[],fEst='pend';
+let editId=null,fEmp='',fTipos=[],fEst='pend',fEtq=[];
+function chipsEtq(){$('fetq').innerHTML=ETIQ.map(([k,i,t])=>`<button type="button" data-q="${k}" aria-pressed="${fEtq.includes(k)}">${i} ${t}</button>`).join('')}
+const fechaCom=t=>{if(/^\d{4}-\d\d-\d\d$/.test(t||''))return +t.slice(8)+'/'+(+t.slice(5,7));const d=new Date(t);return isNaN(d)?'':d.getDate()+'/'+(d.getMonth()+1)+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
+function pintarComs(a){
+  $('fcomw').style.display=a?'':'none';if(!a)return;
+  const l=coments(a);
+  $('fcoml').innerHTML=l.length?l.map(c=>`<div class="com"><b>${esc(c.q||'')}</b> <small>${fechaCom(c.t)}</small><div>${esc(c.x||'')}</div></div>`).join(''):'<div class="com vac">Todavía no hay comentarios.</div>';
+  $('fcoml').scrollTop=1e6;
+}
+async function comentar(){
+  const a=st.avisos.find(x=>x.id===editId),x=$('fcomt').value.trim();if(!a||!x)return;
+  const quien=$('who').value,b=$('fcomb');b.disabled=true;
+  try{
+    const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain;charset=utf-8'},body:JSON.stringify({clave,quien,comentar:{id:a.id,texto:x}})});
+    const d=await r.json();if(!d.ok)throw new Error(d.error);
+    const n=(d.avisos||[]).find(y=>y.id===a.id);
+    a.coment=n&&n.coment?n.coment:JSON.stringify([...coments(a),{q:quien,t:new Date().toISOString(),x}]);
+    $('fcomt').value='';pintarComs(a);save();
+  }catch(e){$('fest').style.color='#c62828';$('fest').textContent='No se ha podido guardar el comentario. Prueba otra vez.'}
+  b.disabled=false;
+}
 const ESTADOS=[['pend','Por hacer'],['ok','✓ Realizado'],['pendrep','⏳ Pendiente de volver'],['nohecho','✗ No hecho']];
 function chipsEst(){
   $('festc').innerHTML=ESTADOS.map(([k,t])=>`<button type="button" data-es="${k}" aria-pressed="${k===fEst}">${t}</button>`).join('');
@@ -456,7 +494,7 @@ const semana=()=>{const l=add(lunes(ref),7*st.sem);return[0,1,2,3,4].map(i=>iso(
 const ord=(x,y)=>(x.hora||'00').localeCompare(y.hora||'00');
 function card(a){
   const t=linea1(a.texto),ok=a.estado==='ok',no=a.estado==='nohecho',pr=a.estado==='pendrep';
-  return`<button class="av${ok?' ok':''}" style="--c:${COL[a.tec]}" data-id="${a.id}" draggable="${st.vista!=='dias'}">${ok?'<span class="tk">✓</span>':''}${pr?`<span class="prt">⏳ Pendiente: ${esc(a.motivo||'')}</span>`:''}${no?`<span class="no">✗ No hecho: ${esc(a.motivo||'')}</span>`:''}${a.emp?`<span class="tg">${esc(etiqueta(a))}</span>`:''}<b>${esc(t)}</b><span>${esc(a.hora||'sin hora')}${a.tec?' · '+esc(a.tec):' · sin asignar'}${tel(a.texto)?' · '+esc(tel(a.texto)):''}</span></button>`;
+  return`<button class="av${ok?' ok':''}" style="--c:${COL[a.tec]}" data-id="${a.id}" draggable="${st.vista!=='dias'}">${ok?'<span class="tk">✓</span>':''}${pr?`<span class="prt">⏳ Pendiente: ${esc(a.motivo||'')}</span>`:''}${no?`<span class="no">✗ No hecho: ${esc(a.motivo||'')}</span>`:''}${a.emp?`<span class="tg">${esc(etiqueta(a))}</span>`:''}${iconos(a)||coments(a).length?`<span class="ico">${iconos(a)}${coments(a).length?` 💬${coments(a).length}`:''}</span>`:''}<b>${esc(t)}</b><span>${esc(a.hora||'sin hora')}${a.tec?' · '+esc(a.tec):' · sin asignar'}${tel(a.texto)?' · '+esc(tel(a.texto)):''}</span></button>`;
 }
 function head(d){const x=parse(d);return`<div class="hh${d===HOY?' hoy':''}" data-dia="${d}" title="Ver el día">${DN[x.getDay()]} <b>${x.getDate()}</b></div>`}
 // Primera media hora libre (HH:00 o HH:30) de ese técnico ese día
@@ -591,8 +629,9 @@ function abrir(a,pre={}){
   const f=$('frm');editId=a?a.id:null;$('ftit').textContent=a?'Editar aviso':'Nuevo aviso';$('fdel').style.display=a?'':'none';
   f.tec.innerHTML='<option value="">Sin asignar</option>'+TECS.map(([t])=>`<option>${t}</option>`).join('');
   const S=semana(),v=a||{texto:'',tec:pre.t??'',fecha:pre.f||(st.vista==='porasig'?'':st.vista==='dia'?st.dia:(S.includes(REF)?REF:S[0])),hora:pre.h?hueco(pre.t??'',pre.f,pre.h):''};
-  f.texto.value=v.texto;f.tec.value=v.tec;f.fecha.value=v.fecha;f.hora.value=v.hora;
+  f.texto.value=sinEtq(v.texto);f.tec.value=v.tec;f.fecha.value=v.fecha;f.hora.value=v.hora;
   fEmp=v.emp||'';fTipos=v.tipo?v.tipo.split(' + '):[];chips();
+  fEtq=a?etiqs(a):[];chipsEtq();pintarComs(a);$('fcomt').value='';
   fEst=a?a.estado:'pend';$('fmot').value=a&&a.motivo||'';$('festw').style.display=a&&a.estado!=='cerrado'?'':'none';chipsEst();if(!a||a.estado==='cerrado')$('fmotw').style.display='none';
   const E={cerrado:'Cerrado: está en el archivo.',pend:'',cola:'',ok:'✓ Realizado por el técnico. Revísalo y ciérralo para que pase al archivo.',pendrep:'⏳ Pendiente de volver: '+(a&&a.motivo||'')+'. Cuando se pueda, cámbiale el día o el técnico y guarda para volver a citarlo.',nohecho:'✗ No hecho: '+(a&&a.motivo||'')+'. Cámbiale el día o el técnico y guarda para volver a citarlo.'};
   $('fest').textContent=a?E[a.estado]||'':'';$('fest').style.color=a&&a.estado==='nohecho'?'#c62828':a&&a.estado==='pendrep'?'#9a5b00':'var(--ok)';
@@ -600,7 +639,7 @@ function abrir(a,pre={}){
   $('dlg').showModal();f.texto.focus();
 }
 $('frm').addEventListener('submit',e=>{
-  e.preventDefault();const f=e.target;if(enAlmuerzo(f.hora.value)){$('fest').style.color='#c62828';$('fest').textContent='☕ De 9:45 a 10:15 es la hora del almuerzo. Pon el aviso a otra hora.';f.hora.focus();return}const o={texto:f.texto.value.trim(),tec:f.tec.value,fecha:f.fecha.value,hora:f.hora.value,emp:fEmp,tipo:fTipos.filter(t=>(EMP[fEmp]||[]).includes(t)).join(' + ')};
+  e.preventDefault();const f=e.target;if(enAlmuerzo(f.hora.value)){$('fest').style.color='#c62828';$('fest').textContent='☕ De 9:45 a 10:15 es la hora del almuerzo. Pon el aviso a otra hora.';f.hora.focus();return}const o={texto:f.texto.value.trim(),tec:f.tec.value,fecha:f.fecha.value,hora:f.hora.value,emp:fEmp,tipo:fTipos.filter(t=>(EMP[fEmp]||[]).includes(t)).join(' + ')};o.texto=conEtq(o.texto,fEtq);
   if(editId){const a0=st.avisos.find(x=>x.id===editId);
     if(a0.estado!=='cerrado'&&(fEst!==a0.estado||((fEst==='pendrep'||fEst==='nohecho')&&$('fmot').value.trim()!==a0.motivo))){
       o.estado=fEst;o.motivo=fEst==='pendrep'||fEst==='nohecho'?($('fmot').value.trim()||'Sin motivo'):'';
@@ -618,6 +657,9 @@ $('festc').onclick=e=>{const b=e.target.closest('[data-es]');if(b){fEst=b.datase
 $('femp').onclick=e=>{const b=e.target.closest('[data-e]');if(b){fEmp=b.dataset.e;fTipos=fTipos.filter(t=>(EMP[fEmp]||[]).includes(t));chips()}};
 $('ftipo').onclick=e=>{const b=e.target.closest('[data-t]');if(b){const t=b.dataset.t;fTipos=fTipos.includes(t)?fTipos.filter(x=>x!==t):[...fTipos,t];chips()}};
 $('fcan').onclick=()=>$('dlg').close();
+$('fetq').onclick=e=>{const b=e.target.closest('[data-q]');if(b){const k=b.dataset.q;fEtq=fEtq.includes(k)?fEtq.filter(x=>x!==k):[...fEtq,k];chipsEtq()}};
+$('fcomb').onclick=comentar;
+$('fcomt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();comentar()}});
 $('fcer').onclick=()=>{const a=st.avisos.find(x=>x.id===editId);a.estado=a.estado==='cerrado'?'ok':'cerrado';$('dlg').close();all()};
 $('fdel').onclick=()=>{const b=$('fdel');if(!b.dataset.seguro){b.dataset.seguro='1';b.textContent='¿Seguro? Pulsa otra vez';return}st.avisos=st.avisos.filter(a=>a.id!==editId);$('dlg').close();all()};
 $('dlg').addEventListener('close',()=>{const b=$('fdel');delete b.dataset.seguro;b.textContent='Borrar';if(REMOTO)subir()});
