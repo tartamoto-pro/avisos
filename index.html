@@ -255,12 +255,12 @@ form.f{max-height:92vh;overflow:auto;padding:18px;display:grid;grid-template-col
   <label class="tec">Técnico<select name="tec"></select></label>
   <label>Día<input name="fecha" type="date"></label>
   <label>Hora<input name="hora" type="time"></label>
-  <div class="w"><span class="cl">Etiquetas <small>(puedes marcar varias)</small></span><div class="chips" id="fetq"></div></div>
-  <div class="w" id="fcomw"><span class="cl">Comentarios <small>(los ve también el técnico en su móvil)</small></span><div id="fcoml" class="coml"></div>
-    <div class="comn"><input id="fcomt" placeholder="Escribe un comentario: el cliente ha llamado, pieza pedida…"><button type="button" id="fcomb">Añadir</button></div></div>
   <div class="w" id="festw"><span class="cl">Estado</span><div class="chips" id="festc"></div></div>
   <label class="w" id="fmotw">Motivo<input id="fmot" placeholder="Falta pieza, no estaba, volver por la tarde…"></label>
   <p class="w est" id="fest"></p>
+  <div class="w"><span class="cl">Etiquetas <small>(puedes marcar varias)</small></span><div class="chips" id="fetq"></div></div>
+  <div class="w" id="fcomw"><span class="cl">Comentarios <small>(los ve también el técnico en su móvil)</small></span><div id="fcoml" class="coml"></div>
+    <div class="comn"><input id="fcomt" placeholder="Escribe un comentario: el cliente ha llamado, pieza pedida…"><button type="button" id="fcomb">Añadir</button></div></div>
   <div class="act"><button type="button" class="del" id="fdel">Borrar</button><button type="button" id="fcer">Cerrar aviso</button><button type="button" id="fcan">Cancelar</button><button class="pri">Guardar</button></div>
 </form></dialog>
 
@@ -325,6 +325,9 @@ header.marca .zoom button:last-child{border-radius:0 10px 10px 0;margin-left:-1.
 .com{padding:5px 0;border-bottom:1px dashed var(--line);font-size:14px}.com:last-child{border-bottom:0}
 .com small{color:var(--muted)}.com.vac{color:var(--muted)}
 .comn{display:flex;gap:6px}.comn input{flex:1}
+/* el aviso ocupa menos y los botones de guardar quedan siempre a la vista */
+#frm textarea{min-height:110px;height:120px}
+#frm .act{position:sticky;bottom:-1px;background:var(--card);padding:10px 0 2px;margin-top:6px;box-shadow:0 -8px 12px -8px rgba(0,0,0,.12);z-index:2}
 </style>
 <script>
 /* Tamaño: llena las pantallas grandes (se agranda solo según el ancho) y con A−/A+ se ajusta a mano; se recuerda en cada ordenador */
