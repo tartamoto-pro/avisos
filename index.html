@@ -330,6 +330,12 @@ header.marca .zoom button:last-child{border-radius:0 10px 10px 0;margin-left:-1.
 #frm .act{position:sticky;bottom:-1px;background:var(--card);padding:10px 0 2px;margin-top:6px;box-shadow:0 -8px 12px -8px rgba(0,0,0,.12);z-index:2}
 .nrf .pue{display:inline-block;background:light-dark(#e8f1fb,#1d2f44);color:light-dark(#0b3d6e,#cfe0ee);border-radius:6px;padding:0 6px;font-size:11px;font-weight:700}
 .pues{display:flex;flex-wrap:wrap;gap:5px;margin:-2px 0 10px}.pues span{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;background:var(--card)}
+.pues button{font:inherit;font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;background:var(--card);color:var(--ink);cursor:pointer}
+.pues button[aria-pressed=true]{background:#0b3d6e;color:#fff;border-color:#0b3d6e}
+.pues .todos{border-style:dashed}
+.nrcol .nrf{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av .dir{display:block;font-size:12px;font-weight:600;color:var(--ink);opacity:.85;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.av .txt{display:block;font-size:11px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 </style>
 <script>
 /* Tamaño: llena las pantallas grandes (se agranda solo según el ancho) y con A−/A+ se ajusta a mano; se recuerda en cada ordenador */
@@ -361,7 +367,27 @@ const hoy=new Date();hoy.setHours(0,0,0,0);const HOY=iso(hoy);
 const ref=hoy.getDay()===0?add(hoy,1):hoy.getDay()===6?add(hoy,2):new Date(hoy);const REF=iso(ref);
 const lunes=d=>add(d,-((d.getDay()+6)%7));
 const linea1=t=>sinEtq(t).split('\n').find(l=>l.trim())||'(sin texto)';
-const tel=t=>(t.match(/[6789]\d{2}[ .]?\d{2,3}[ .]?\d{2,3}[ .]?\d{0,3}/)||[''])[0];
+const tel=t=>((String(t).match(/(?:^|[^\dA-Za-z])([6789]\d{2}[ .]?\d{3}[ .]?\d{3}|[6789]\d{2}[ .]?\d{2}[ .]?\d{2}[ .]?\d{2})(?![\dA-Za-z])/)||['',''])[1]); /* un DNI no es un teléfono */
+/* Cliente y dirección sacados del texto del aviso, para que en la tarjeta se lean de un vistazo */
+const titCase=x=>x.toLowerCase().replace(/(^|[\s\-(])([a-záéíóúñü])/g,(m,a,b)=>a+b.toUpperCase()).replace(/\b(De|Del|La|Las|Los|Y)\b/g,w=>w.toLowerCase()).replace(/^./,c=>c.toUpperCase());
+const VIA_RE=/^(c\/|c\.\s|calle\b|cl\.?\s|avda\.?|av\.|avenida|plaza|pza\.?|pz\.|pl\.|paseo|p[ºo]\.?\s|ctra\.?|carretera|camino|urb\.?|urbanizaci|traves[ií]a|ronda|glorieta|partida|paraje)/i;
+function cliDir(a){
+  const txt=sinEtq(a.texto).replace(/[ \t]*\n[ \t]*/g,'\n');
+  const partes=txt.split(/\n|\t|\s+[-–]\s+|\s+\/\/?\s+|\s\/\s/).map(x=>x.replace(/^[\s\-–.,:]+|[\s\-–.,:]+$/g,'').trim()).filter(Boolean);
+  const esTel=x=>/^(t(e?l[eé]?f?|lf)\.?\s*:?\s*)?(\+?34)?\s*[6789](?:[\s.]*\d){8}\b/i.test(x);
+  const esDni=x=>/^[XYZ]?\d{6,9}[A-Z]$/i.test(x.replace(/[\s.\-]/g,''));
+  let nom='',dir='';
+  const d=txt.match(/(?:due[ñn][oa]|titular)\s*:\s*([^\n\-–\t\/]+)/i);
+  const ap=[...txt.matchAll(/([A-ZÁÉÍÓÚÑ]{2,}(?:\s+[A-ZÁÉÍÓÚÑ]{2,}){0,3}),\s*((?:M[ªa]\.?\s*)?[A-ZÁÉÍÓÚÑ]{2,}(?:\s+(?:DE\s+(?:LOS\s+|LAS\s+|LA\s+)?)?[A-ZÁÉÍÓÚÑ]{2,}){0,3})/g)].find(m=>!/CALDERA|LUZ|AVER|REVIS|ROJA|AGUA|PRESUP|URGENTE|AVISAR|LLAMAR|ERROR|RADIADOR|CALEFAC|FUNCIONA/.test(m[0])&&!VIA_RE.test(m[1]));
+  if(ap)nom=ap[2].replace(/\s+\d.*$/,'')+' '+ap[1];
+  else{const sl=txt.match(/\/\/\s*([^\-–\n\t\/]+)/);if(sl)nom=sl[1];}
+  if(!nom){const c=partes.find(x=>!/\d/.test(x)&&!VIA_RE.test(x)&&x.split(/\s+/).length>=2&&x.split(/\s+/).length<=5&&!/aver|revis|presup|avisar|llamar|urgente|caldera|parte|repsol|redexis|bhh|tlf/i.test(x));if(c)nom=c;}
+  dir=partes.find(x=>VIA_RE.test(x)&&/\d/.test(x))||'';
+  if(!dir)dir=partes.find(x=>/^[A-Za-zÁÉÍÓÚÑáéíóúñ .ºª]{3,},?\s*\d+[A-Za-z]?\b/.test(x)&&!esTel(x)&&!esDni(x)&&!/aver|revis|presup|error|euros|€/i.test(x)&&(!ap||x.indexOf(ap[0])<0))||'';
+  if(!dir&&ap){const r=txt.slice(txt.indexOf(ap[0])+ap[0].length).replace(/^\s*[A-Z]?\d{7,8}[A-Z]\s*/,'').match(/^\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .ºª\/]+,?\s*\d+[^\n\t\-–]{0,12})/);if(r)dir=r[1];}
+  dir=dir.replace(/^cl\.?\s/i,'C/ ').replace(/^pz\.\s*/i,'Pza. ');
+  return{nom:nom?titCase(nom.trim()):'',dir:dir?titCase(dir.trim()):''};
+}
 
 function muestra(){
   // días laborables relativos a hoy (sin domingos)
@@ -499,7 +525,7 @@ const semana=()=>{const l=add(lunes(ref),7*st.sem);return[0,1,2,3,4].map(i=>iso(
 const ord=(x,y)=>(x.hora||'00').localeCompare(y.hora||'00');
 function card(a){
   const t=linea1(a.texto),ok=a.estado==='ok',no=a.estado==='nohecho',pr=a.estado==='pendrep';
-  return`<button class="av${ok?' ok':''}" style="--c:${COL[a.tec]}" data-id="${a.id}" draggable="${st.vista!=='dias'}">${ok?'<span class="tk">✓</span>':''}${pr?`<span class="prt">⏳ Pendiente: ${esc(a.motivo||'')}</span>`:''}${no?`<span class="no">✗ No hecho: ${esc(a.motivo||'')}</span>`:''}${a.emp?`<span class="tg">${esc(etiqueta(a))}</span>`:''}${iconos(a)||coments(a).length?`<span class="ico">${iconos(a)}${coments(a).length?` 💬${coments(a).length}`:''}</span>`:''}<b>${esc(t)}</b><span>${esc(a.hora||'sin hora')}${a.tec?' · '+esc(a.tec):' · sin asignar'}${tel(a.texto)?' · '+esc(tel(a.texto)):''}</span></button>`;
+  return`<button class="av${ok?' ok':''}" style="--c:${COL[a.tec]}" data-id="${a.id}" draggable="${st.vista!=='dias'}">${ok?'<span class="tk">✓</span>':''}${pr?`<span class="prt">⏳ Pendiente: ${esc(a.motivo||'')}</span>`:''}${no?`<span class="no">✗ No hecho: ${esc(a.motivo||'')}</span>`:''}${a.emp?`<span class="tg">${esc(etiqueta(a))}</span>`:''}${iconos(a)||coments(a).length?`<span class="ico">${iconos(a)}${coments(a).length?` 💬${coments(a).length}`:''}</span>`:''}${(c=>c.nom||c.dir?`<b>${esc(c.nom||t)}</b>${c.dir?`<span class="dir">📍 ${esc(c.dir)}${pueblo(a)?' · '+esc(pueblo(a)):''}</span>`:''}<small class="txt">${esc(t)}</small>`:`<b>${esc(t)}</b>`)(cliDir(a))}<span>${esc(a.hora||'sin hora')}${a.tec?' · '+esc(a.tec):' · sin asignar'}${tel(a.texto)?' · '+esc(tel(a.texto)):''}</span></button>`;
 }
 function head(d){const x=parse(d);return`<div class="hh${d===HOY?' hoy':''}" data-dia="${d}" title="Ver el día">${DN[x.getDay()]} <b>${x.getDate()}</b></div>`}
 // Primera media hora libre (HH:00 o HH:30) de ese técnico ese día
@@ -553,10 +579,11 @@ function renderGrid(){
     $('semana').textContent='Por asignar';
     g.style.gridTemplateColumns='repeat(auto-fit,minmax(260px,1fr))';
     const nuevos=porAsig(),pr=pendRep(),nr=noRea().filter(a=>a.tec&&a.fecha);
-    const resumenPue=l=>{const c={};l.forEach(a=>{const p=pueblo(a)||'¿?';c[p]=(c[p]||0)+1});const k=Object.keys(c).sort((x,y)=>c[y]-c[x]||x.localeCompare(y));return k.length?`<div class="pues">${k.map(p=>`<span>📍 ${esc(p)} <b>${c[p]}</b></span>`).join('')}</div>`:''};
-    const col=(tit,sub,color,l)=>`<div class="nrcol" style="border-top:4px solid ${color}"><h3 class="hd">${tit}<span>${l.length}</span></h3><div class="nrsub">${sub}</div>${resumenPue(l)}${l.sort((x,y)=>desde(y)-desde(x)).map(a=>{const e=espera(a),av=esAveria(a),x=a.fecha?parse(a.fecha):null;
+    const resumenPue=l=>{const c={};l.forEach(a=>{const p=pueblo(a)||'¿?';c[p]=(c[p]||0)+1});const k=Object.keys(c).sort((x,y)=>c[y]-c[x]||x.localeCompare(y));return k.length?`<div class="pues">${k.map(p=>`<button type="button" data-pue="${esc(p)}" aria-pressed="${st.pue===p}">📍 ${esc(p)} <b>${c[p]}</b></button>`).join('')}${st.pue?'<button type="button" data-pue="" class="todos">✕ Ver todos</button>':''}</div>`:''};
+    const fPue=l=>st.pue?l.filter(a=>(pueblo(a)||'¿?')===st.pue):l;
+    const col=(tit,sub,color,l)=>`<div class="nrcol" style="border-top:4px solid ${color}"><h3 class="hd">${tit}<span>${l.length}</span></h3><div class="nrsub">${sub}</div>${resumenPue(l)}${fPue(l).sort((x,y)=>desde(y)-desde(x)).map(a=>{const e=espera(a),av=esAveria(a),x=a.fecha?parse(a.fecha):null;
       const vuelta=a.estado!=='pend'||!!(a.tec&&a.fecha),info=[x?(a.estado==='pend'&&!a.tec?'':'visita ')+DN[x.getDay()]+' '+x.getDate()+'/'+(x.getMonth()+1):'sin día',a.tec?esc(a.tec):'sin técnico',!vuelta&&a.por?esc(a.por):''].filter(Boolean).join(' · ');
-      return`<div class="nrf esp${e?e.niv:0}">${av?'<span class="urg">🔧 Avería</span> ':''}${pueblo(a)?`<span class="pue">📍 ${esc(pueblo(a))}</span> `:''}${e?'⏱ '+e.txt+' · ':''}${info}</div><div class="espc esp${e?e.niv:0}">`+card(a)+'</div>'}).join('')||'<p class="nrsub">Ninguno.</p>'}</div>`;
+      return`<div class="nrf esp${e?e.niv:0}">${av?'<span class="urg">🔧 Avería</span> ':''}${pueblo(a)?`<span class="pue">📍 ${esc(pueblo(a))}</span> `:''}${e?'⏱ '+e.txt.replace(/^hace menos de 1 hora$/,'<1 h').replace(/^hace (\d+) horas?$/,'$1 h').replace(/^hace (\d+) días?$/,'$1 d')+' · ':''}${info}</div><div class="espc esp${e?e.niv:0}">`+card(a)+'</div>'}).join('')||'<p class="nrsub">Ninguno.</p>'}</div>`;
     h=col('📞 Nuevos','Entrados por teléfono, sin técnico o sin día','#0b3d6e',nuevos)+col('⏳ Pendientes de volver','Falta una pieza o terminar algo','#d98a00',pr)+col('✗ No realizados','No estaban, no dio tiempo o se pasó el día sin marcar','#c62828',nr);
     g.style.minWidth='0';
   }else if(LISTAS.includes(st.vista)){
@@ -679,6 +706,7 @@ $('fdel').onclick=()=>{const b=$('fdel');if(!b.dataset.seguro){b.dataset.seguro=
 $('dlg').addEventListener('close',()=>{const b=$('fdel');delete b.dataset.seguro;b.textContent='Borrar';if(REMOTO)subir()});
 $('nuevo').onclick=()=>abrir(null);
 $('grid').onclick=e=>{
+  const bp=e.target.closest('[data-pue]');if(bp){const p=bp.dataset.pue;st.pue=st.pue===p?'':p;renderGrid();return}
   if(st.colocar){const c=e.target.closest('.drop');if(!c||c.dataset.t===undefined||!c.dataset.f)return;
     const a=st.avisos.find(x=>x.id===st.colocar.id);st.colocar=null;if(!a)return all();
     const prev={tec:a.tec,fecha:a.fecha};a.tec=c.dataset.t;a.fecha=c.dataset.f;a.hora=c.dataset.h?hueco(a.tec,a.fecha,c.dataset.h,a.id):'';
