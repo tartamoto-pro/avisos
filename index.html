@@ -328,6 +328,8 @@ header.marca .zoom button:last-child{border-radius:0 10px 10px 0;margin-left:-1.
 /* el aviso ocupa menos y los botones de guardar quedan siempre a la vista */
 #frm textarea{min-height:110px;height:120px}
 #frm .act{position:sticky;bottom:-1px;background:var(--card);padding:10px 0 2px;margin-top:6px;box-shadow:0 -8px 12px -8px rgba(0,0,0,.12);z-index:2}
+.nrf .pue{display:inline-block;background:light-dark(#e8f1fb,#1d2f44);color:light-dark(#0b3d6e,#cfe0ee);border-radius:6px;padding:0 6px;font-size:11px;font-weight:700}
+.pues{display:flex;flex-wrap:wrap;gap:5px;margin:-2px 0 10px}.pues span{font-size:12px;border:1px solid var(--line);border-radius:99px;padding:1px 8px;background:var(--card)}
 </style>
 <script>
 /* Tamaño: llena las pantallas grandes (se agranda solo según el ancho) y con A−/A+ se ajusta a mano; se recuerda en cada ordenador */
@@ -526,6 +528,13 @@ const espera=a=>{const t0=desde(a);if(!t0)return null;const ms=Math.max(0,Date.n
 const porAsig=()=>st.avisos.filter(a=>(a.estado==='pend'||a.estado==='cola')&&(!a.tec||!a.fecha));
 const pendRep=()=>st.avisos.filter(a=>a.estado==='pendrep');
 const sinTilde=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+/* Municipio del aviso: se busca en el texto el pueblo de la provincia que salga más al final («AB» = Albacete) */
+const PUEBLOS=["Albacete", "Abengibre", "Alatoz", "Albatana", "Alborea", "Alcadozo", "Alcalá del Júcar", "Alcaraz", "Almansa", "Alpera", "Ayna", "Balazote", "Balsa de Ves", "El Ballestero", "Barrax", "Bienservida", "Bogarra", "Bonete", "El Bonillo", "Carcelén", "Casas de Juan Núñez", "Casas de Lázaro", "Casas de Ves", "Casas-Ibáñez", "Caudete", "Cenizate", "Chinchilla de Monte-Aragón", "Corral-Rubio", "Cotillas", "Elche de la Sierra", "Férez", "Fuensanta", "Fuente-Álamo", "Fuentealbilla", "La Gineta", "Golosalvo", "Hellín", "La Herrera", "Higueruela", "Hoya-Gonzalo", "Jorquera", "Letur", "Lezuza", "Liétor", "Madrigueras", "Mahora", "Masegoso", "Minaya", "Molinicos", "Montalvos", "Montealegre del Castillo", "Motilleja", "Munera", "Navas de Jorquera", "Nerpio", "Ontur", "Ossa de Montiel", "Paterna del Madera", "Peñas de San Pedro", "Peñascosa", "Pétrola", "Povedilla", "Pozo Cañada", "Pozo-Lorente", "Pozohondo", "Pozuelo", "La Recueja", "Riópar", "Robledo", "La Roda", "Salobre", "San Pedro", "Socovos", "Tarazona de la Mancha", "Tobarra", "Valdeganga", "Vianos", "Villa de Ves", "Villalgordo del Júcar", "Villamalea", "Villapalacios", "Villarrobledo", "Villatoya", "Villavaliente", "Villaverde de Guadalimar", "Viveros", "Yeste"];
+const PUE_N=PUEBLOS.map(p=>[p,sinTilde(p).replace(/[^a-z0-9ñ]+/g,' ').trim()]);
+const pueblo=a=>{const t=' '+sinTilde(sinEtq(a.texto)).replace(/[^a-z0-9ñ]+/g,' ')+' ';let best='',pos=-1;
+  if(!/\d/.test(t)&&t.trim().split(' ').length<=4&&!/\n/.test(sinEtq(a.texto).trim()))return''; /* «Luis Munera» es un nombre, no el pueblo */
+  for(const [p,n] of PUE_N){const i=t.lastIndexOf(' '+n+' ');if(i>pos||(i===pos&&i>=0&&n.length>sinTilde(best).length)){pos=i;best=p}}
+  const ab=t.lastIndexOf(' ab ');if(ab>pos)best='Albacete';return best};
 // Al darle otro día/técnico/hora a un aviso pendiente o no hecho, vuelve a estar pendiente
 function reCitar(a,prev){
   if(a.estado==='pendrep'){const d=parse(prev.fecha);a.texto+=`\n— Visita ${d.getDate()}/${d.getMonth()+1} ${prev.tec||''}: pendiente (${a.motivo||''})`;a.estado='pend';a.motivo=''}
@@ -544,9 +553,10 @@ function renderGrid(){
     $('semana').textContent='Por asignar';
     g.style.gridTemplateColumns='repeat(auto-fit,minmax(260px,1fr))';
     const nuevos=porAsig(),pr=pendRep(),nr=noRea().filter(a=>a.tec&&a.fecha);
-    const col=(tit,sub,color,l)=>`<div class="nrcol" style="border-top:4px solid ${color}"><h3 class="hd">${tit}<span>${l.length}</span></h3><div class="nrsub">${sub}</div>${l.sort((x,y)=>desde(y)-desde(x)).map(a=>{const e=espera(a),av=esAveria(a),x=a.fecha?parse(a.fecha):null;
+    const resumenPue=l=>{const c={};l.forEach(a=>{const p=pueblo(a)||'¿?';c[p]=(c[p]||0)+1});const k=Object.keys(c).sort((x,y)=>c[y]-c[x]||x.localeCompare(y));return k.length?`<div class="pues">${k.map(p=>`<span>📍 ${esc(p)} <b>${c[p]}</b></span>`).join('')}</div>`:''};
+    const col=(tit,sub,color,l)=>`<div class="nrcol" style="border-top:4px solid ${color}"><h3 class="hd">${tit}<span>${l.length}</span></h3><div class="nrsub">${sub}</div>${resumenPue(l)}${l.sort((x,y)=>desde(y)-desde(x)).map(a=>{const e=espera(a),av=esAveria(a),x=a.fecha?parse(a.fecha):null;
       const vuelta=a.estado!=='pend'||!!(a.tec&&a.fecha),info=[x?(a.estado==='pend'&&!a.tec?'':'visita ')+DN[x.getDay()]+' '+x.getDate()+'/'+(x.getMonth()+1):'sin día',a.tec?esc(a.tec):'sin técnico',!vuelta&&a.por?esc(a.por):''].filter(Boolean).join(' · ');
-      return`<div class="nrf esp${e?e.niv:0}">${av?'<span class="urg">🔧 Avería</span> ':''}${e?'⏱ '+e.txt+' · ':''}${info}</div><div class="espc esp${e?e.niv:0}">`+card(a)+'</div>'}).join('')||'<p class="nrsub">Ninguno.</p>'}</div>`;
+      return`<div class="nrf esp${e?e.niv:0}">${av?'<span class="urg">🔧 Avería</span> ':''}${pueblo(a)?`<span class="pue">📍 ${esc(pueblo(a))}</span> `:''}${e?'⏱ '+e.txt+' · ':''}${info}</div><div class="espc esp${e?e.niv:0}">`+card(a)+'</div>'}).join('')||'<p class="nrsub">Ninguno.</p>'}</div>`;
     h=col('📞 Nuevos','Entrados por teléfono, sin técnico o sin día','#0b3d6e',nuevos)+col('⏳ Pendientes de volver','Falta una pieza o terminar algo','#d98a00',pr)+col('✗ No realizados','No estaban, no dio tiempo o se pasó el día sin marcar','#c62828',nr);
     g.style.minWidth='0';
   }else if(LISTAS.includes(st.vista)){
