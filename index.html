@@ -414,9 +414,11 @@ function cliDir(a){
   const ap=[...txt.matchAll(/([A-ZÁÉÍÓÚÑ]{2,}(?:\s+[A-ZÁÉÍÓÚÑ]{2,}){0,3}),\s*((?:M[ªa]\.?\s*)?[A-ZÁÉÍÓÚÑ]{2,}(?:\s+(?:DE\s+(?:LOS\s+|LAS\s+|LA\s+)?)?[A-ZÁÉÍÓÚÑ]{2,}){0,3})/g)].find(m=>!/CALDERA|LUZ|AVER|REVIS|ROJA|AGUA|PRESUP|URGENTE|AVISAR|LLAMAR|ERROR|RADIADOR|CALEFAC|FUNCIONA/.test(m[0])&&!VIA_RE.test(m[1]));
   if(ap)nom=ap[2].replace(/\s+\d.*$/,'')+' '+ap[1];
   else{const sl=txt.match(/\/\/\s*([^\-–\n\t\/]+)/);if(sl)nom=sl[1];}
+  /* «Lolo 663833962»: un nombre corto junto a su teléfono es el cliente */
+  if(!nom){for(const x of partes){const r=x.replace(/(t(e?l[eé]?f?|lf)\.?\s*:?\s*)?(\+?34)?\s*[6789](?:[\s.]*\d){8}\b/gi,' ').replace(/\s+/g,' ').trim();if(r!==x&&/^[A-Za-zÁÉÍÓÚÑáéíóúñü.]+(?: [A-Za-zÁÉÍÓÚÑáéíóúñü.]+){0,3}$/.test(r)&&!NOM_NO.test(r)&&!PUE_N.some(([p,n])=>n===sinTilde(r).replace(/[^a-z0-9ñ]+/g,' ').trim())){nom=r;break}}}
   if(!nom){const c=partes.find(x=>!/\d/.test(x)&&!VIA_RE.test(x)&&x.split(/\s+/).length>=2&&x.split(/\s+/).length<=5&&!/aver|revis|presup|avisar|llamar|urgente|caldera|parte|repsol|redexis|bhh|tlf/i.test(x));if(c)nom=c;}
   dir=partes.find(x=>VIA_RE.test(x)&&/\d/.test(x))||'';
-  if(!dir)dir=partes.find(x=>/^[A-Za-zÁÉÍÓÚÑáéíóúñ .ºª]{3,},?\s*\d+[A-Za-z]?\b/.test(x)&&!esTel(x)&&!esDni(x)&&!/aver|revis|presup|error|euros|€/i.test(x)&&(!ap||x.indexOf(ap[0])<0))||'';
+  if(!dir)dir=partes.find(x=>/^[A-Za-zÁÉÍÓÚÑáéíóúñ .ºª]{3,},?\s*\d+[A-Za-z]?\b/.test(x)&&!esTel(x)&&!/[6789](?:[\s.]*\d){8}/.test(x)&&!esDni(x)&&!/aver|revis|presup|error|euros|€/i.test(x)&&(!ap||x.indexOf(ap[0])<0))||'';
   if(!dir&&ap){const r=txt.slice(txt.indexOf(ap[0])+ap[0].length).replace(/^\s*[A-Z]?\d{7,8}[A-Z]\s*/,'').match(/^\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .ºª\/]+,?\s*\d+[^\n\t\-–]{0,12})/);if(r)dir=r[1];}
   /* escrito a mano en una línea con guiones («… - ROSARIO, 3 - 3ºE - ALBACETE - PACO - 637…») */
   if(/\s[-–]\s.*\s[-–]\s/.test(txt)&&!/\n/.test(txt.trim())){
@@ -564,7 +566,7 @@ const semana=()=>{const l=add(lunes(ref),7*st.sem);return[0,1,2,3,4].map(i=>iso(
 const ord=(x,y)=>(x.hora||'00').localeCompare(y.hora||'00');
 function card(a){
   const t=linea1(a.texto),ok=a.estado==='ok',no=a.estado==='nohecho',pr=a.estado==='pendrep';
-  return`<button class="av${ok?' ok':''}" style="--c:${COL[a.tec]}" data-id="${a.id}" draggable="${st.vista!=='dias'}">${ok?'<span class="tk">✓</span>':''}${pr?`<span class="prt">⏳ Pendiente: ${esc(a.motivo||'')}</span>`:''}${no?`<span class="no">✗ No hecho: ${esc(a.motivo||'')}</span>`:''}${a.emp?`<span class="tg">${esc(etiqueta(a))}</span>`:''}${iconos(a)||coments(a).length?`<span class="ico">${iconos(a)}${coments(a).length?` 💬${coments(a).length}`:''}</span>`:''}${(c=>c.nom||c.dir?`<b>${esc(c.nom||t)}</b>${c.dir?`<span class="dir">📍 ${esc(c.dir)}${pueblo(a)?' · '+esc(pueblo(a)):''}</span>`:''}<small class="txt">${esc(t)}</small>`:`<b>${esc(t)}</b>`)(cliDir(a))}<span>${esc(a.hora||'sin hora')}${a.tec?' · '+esc(a.tec):' · sin asignar'}${tel(a.texto)?' · '+esc(tel(a.texto)):''}</span></button>`;
+  return`<button class="av${ok?' ok':''}" style="--c:${COL[a.tec]}" data-id="${a.id}" draggable="${st.vista!=='dias'}">${ok?'<span class="tk">✓</span>':''}${pr?`<span class="prt">⏳ Pendiente: ${esc(a.motivo||'')}</span>`:''}${no?`<span class="no">✗ No hecho: ${esc(a.motivo||'')}</span>`:''}${a.emp?`<span class="tg">${esc(etiqueta(a))}</span>`:''}${iconos(a)||coments(a).length?`<span class="ico">${iconos(a)}${coments(a).length?` 💬${coments(a).length}`:''}</span>`:''}${(c=>c.nom||c.dir?`<b>${esc(c.nom||t)}</b>${c.dir?`<span class="dir">📍 ${esc(c.dir)}${pueblo(a)?' · '+esc(pueblo(a)):''}</span>`:pueblo(a)?`<span class="dir">📍 ${esc(pueblo(a))}</span>`:''}<small class="txt">${esc(t)}</small>`:`<b>${esc(t)}</b>`)(cliDir(a))}<span>${esc(a.hora||'sin hora')}${a.tec?' · '+esc(a.tec):' · sin asignar'}${tel(a.texto)?' · '+esc(tel(a.texto)):''}</span></button>`;
 }
 function head(d){const x=parse(d);return`<div class="hh${d===HOY?' hoy':''}" data-dia="${d}" title="Ver el día">${DN[x.getDay()]} <b>${x.getDate()}</b></div>`}
 // Primera media hora libre (HH:00 o HH:30) de ese técnico ese día
@@ -599,7 +601,10 @@ const PUE_N=PUEBLOS.flatMap(p=>[[p,sinTilde(p).replace(/[^a-z0-9ñ]+/g,' ').trim
 const pueblo=a=>{const t=' '+sinTilde(sinEtq(a.texto)).replace(/[^a-z0-9ñ]+/g,' ')+' ';let best='',pos=-1;
   if(!/\d/.test(t)&&t.trim().split(' ').length<=4&&!/\n/.test(sinEtq(a.texto).trim()))return''; /* «Luis Munera» es un nombre, no el pueblo */
   for(const [p,n] of PUE_N){const i=t.lastIndexOf(' '+n+' ');if(i>pos||(i===pos&&i>=0&&n.length>sinTilde(best).length)){pos=i;best=p}}
-  const ab=t.lastIndexOf(' ab ');if(ab>pos)best='Albacete';return best};
+  const ab=t.lastIndexOf(' ab ');if(ab>pos)best='Albacete';
+  /* Redexis de fuera de la lista: «⇥ CUENCA / CUENCA / 16003 / …» */
+  if(!best){const m=sinEtq(a.texto).match(/\t\s*([A-Za-zÁÉÍÓÚÑáéíóúñ .\-]+?)\s*\/\s*[A-Za-zÁÉÍÓÚÑáéíóúñ .\-]+\s*\/\s*\d{4,5}\b/);if(m)best=titCase(m[1])}
+  return best};
 // Al darle otro día/técnico/hora a un aviso pendiente o no hecho, vuelve a estar pendiente
 function reCitar(a,prev){
   if(a.estado==='pendrep'){const d=parse(prev.fecha);a.texto+=`\n— Visita ${d.getDate()}/${d.getMonth()+1} ${prev.tec||''}: pendiente (${a.motivo||''})`;a.estado='pend';a.motivo=''}
