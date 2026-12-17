@@ -420,6 +420,8 @@ function cliDir(a){
   dir=partes.find(x=>VIA_RE.test(x)&&/\d/.test(x))||'';
   if(!dir)dir=partes.find(x=>/^[A-Za-zÁÉÍÓÚÑáéíóúñ .ºª]{3,},?\s*\d+[A-Za-z]?\b/.test(x)&&!esTel(x)&&!/[6789](?:[\s.]*\d){8}/.test(x)&&!esDni(x)&&!/aver|revis|presup|error|euros|€/i.test(x)&&(!ap||x.indexOf(ap[0])<0))||'';
   if(!dir&&ap){const r=txt.slice(txt.indexOf(ap[0])+ap[0].length).replace(/^\s*[A-Z]?\d{7,8}[A-Z]\s*/,'').match(/^\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .ºª\/]+,?\s*\d+[^\n\t\-–]{0,12})/);if(r)dir=r[1];}
+  /* el piso en el trozo siguiente: «PANADEROS, 8 - 4ºC» */
+  if(dir&&!/[ºª]|bajo|\bbj\b/i.test(dir)){const k=partes.indexOf(dir);if(k>=0&&/^(\d{1,2}\s*[ºª°]\s*[A-Za-z]{0,4}|bj\.?\s*[A-Za-z]{0,4}|bajo\s*[A-Za-z]{0,4})\.?$/i.test(partes[k+1]||''))dir+=', '+partes[k+1]}
   /* escrito a mano en una línea con guiones («… - ROSARIO, 3 - 3ºE - ALBACETE - PACO - 637…») */
   if(/\s[-–]\s.*\s[-–]\s/.test(txt)&&!/\n/.test(txt.trim())){
     const g=partesGuiones(txt,x=>PUEBLOS.some(p=>sinTilde(p).replace(/[^a-z0-9ñ]/g,'')===sinTilde(x).replace(/[^a-z0-9ñ]/g,'')));
