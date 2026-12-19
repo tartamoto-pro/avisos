@@ -48,6 +48,12 @@ function asuntoBase_(s) {
 }
 
 /* HTML del correo → texto, quitando lo tachado y lo citado (el correo anterior que va debajo) */
+function textoCompleto_(html, plano) {
+  var h = String(html || '');
+  if (!h) return String(plano || '');
+  h = h.replace(/<(s|strike|del)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+  return h.replace(/<(br|\/p|\/div|\/tr|\/li)\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ').replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&[a-z]+;/gi, ' ');
+}
 function textoCorreo_(html, plano) {
   var h = String(html || '');
   if (h) {
@@ -103,9 +109,12 @@ function leerCorreo_(texto, fechaCorreo) {
     if (mes < fechaCorreo.getMonth() + 1 - 6) anyo++;            // diciembre → enero
     var f = anyo + '-' + ('0' + mes).slice(-2) + '-' + ('0' + m[2]).slice(-2);
     var hora = ('0' + m[4]).slice(-2) + ':' + (m[5] || '00');
-    var resto = t.slice(m.index, m.index + 300).split('\n')[0];
+    // lo que va detrás del día (aunque el correo lo parta en varias líneas), hasta el siguiente día
+    var resto = t.slice(m.index + m[0].length, m.index + m[0].length + 400);
+    var sig = resto.search(/(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s+\d{1,2}\s+de\s/i); if (sig >= 0) resto = resto.slice(0, sig);
+    resto = resto.replace(/\s+/g, ' ');
     var nped = (resto.match(/n[ºo°]\.?\s*(\d{5,})/i) || [])[1] || '';
-    var carga = (resto.match(/carga el d[ií]a (\d{1,2})[^\n]*?terminal de ([^\n(.]+?)\s*(\(|\.|$)/i) || []);
+    var carga = (resto.match(/carga el d[ií]a (\d{1,2}).*?terminal de ([^(.]+?)\s*(\(|\.|n[ºo°]|$)/i) || []);
     r.dias.push({ fecha: f, hora: hora, cisternas: Number(m[6] || 1), pedido: nped, carga: carga[1] ? 'carga el día ' + carga[1] + ' en la Terminal de ' + carga[2].trim() : '' });
   }
   var pe = t.match(/n[ºo°]\.?\s*(?:de\s+)?pedido\s*:?\s*(\d{5,})/i); if (pe) r.pedido = pe[1];
@@ -134,7 +143,15 @@ function planDescarga_(correos) {
   });
   if (plan) {
     plan.pedido = pedido;
-    // sin plantas en el texto: las del asunto («Descargas de GNL para la Planta de Hellín …»)
+    // sin plantas en el texto: las del correo original citado debajo (el más reciente que las diga)
+    if (!plan.plantas.length && !plan.anulada) {
+      correos.slice().reverse().some(function (c) {
+        var r2 = leerCorreo_(c.todo || '', c.fecha);
+        if (r2.plantas.length && (r2.otras.length || r2.plantas.some(function (x) { return x.pct < 100; }) || true)) { plan.plantas = r2.plantas; plan.otras = r2.otras; return true; }
+        return false;
+      });
+    }
+    // y si no, las del asunto («Descargas de GNL para la Planta de Hellín …»)
     if (!plan.plantas.length && !plan.anulada) {
       var asu = correos.map(function (c) { return c.asunto; }).join(' ');
       PLANTAS.forEach(function (p) { if (p.re.test(asu)) plan.plantas.push({ nombre: p.nombre, pct: 100, orden: 0 }); });
@@ -207,7 +224,8 @@ function correosAgrupados_() {
       asunto = asunto.replace(/^\s*((rv|fw|fwd|reenviado)\s*:\s*)+/i, '');
       if (!/gnl|descarga|cisterna/i.test(asunto)) return;
       var b = asuntoBase_(asunto);
-      (grupos[b] = grupos[b] || []).push({ fecha: m.getDate(), asunto: asunto, texto: textoCorreo_(m.getBody(), m.getPlainBody()) });
+      if (/\bglp\b/i.test(asunto) && !/\bgnl\b/i.test(asunto)) return;      // descargas de GLP: no son de esto
+      (grupos[b] = grupos[b] || []).push({ fecha: m.getDate(), asunto: asunto, texto: textoCorreo_(m.getBody(), plano), todo: textoCompleto_(m.getBody(), plano) });
     });
   });
   return grupos;
