@@ -423,7 +423,7 @@ function cliDir(a){
   if(!dir)dir=partes.find(x=>/^[A-Za-zÁÉÍÓÚÑáéíóúñ .ºª]{3,},?\s*\d+[A-Za-z]?\b/.test(x)&&!esTel(x)&&!/[6789](?:[\s.]*\d){8}/.test(x)&&!esDni(x)&&!/aver|revis|presup|error|euros|€/i.test(x)&&(!ap||x.indexOf(ap[0])<0))||'';
   if(!dir&&ap){const r=txt.slice(txt.indexOf(ap[0])+ap[0].length).replace(/^\s*[A-Z]?\d{7,8}[A-Z]\s*/,'').match(/^\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .ºª\/]+,?\s*\d+[^\n\t\-–]{0,12})/);if(r)dir=r[1];}
   /* depósito de Redexis: «50164366 RDX DEP PEDRO SALAMANCA ROMERO - LAS PEDROÑERAS» */
-  {const md=sinEtq(a.texto).trim().match(/^(\d{6,10})\s+(?:rdx|redexis)\s+dep(?:[oó]sito)?\.?\s+([^\n]+?)(?:\s+[-–]\s+([^\n]+))?(?:\n|$)/i);if(md){nom=md[2];const dp=depBuscar(md[1]);dir=dp&&dp.calle?dp.calle+' · Instalación '+md[1]+(dp.deposito&&dp.deposito!==md[1]?' · Dep. '+dp.deposito:''):'Instalación Redexis '+md[1]}}
+  {const md=sinEtq(a.texto).trim().match(/^(\d{6,10})\s+(?:rdx|redexis)\s+dep(?:[oó]sito)?\.?\s+([^\n]+?)(?:\s+[-–]\s+([^\n]+))?(?:\n|$)/i);if(md){nom=md[2];const dl=sinEtq(a.texto).match(/^\s*direcci[oó]n\s*:\s*([^,\n]+)/im);const dp=dl?{calle:dl[1].replace(/^cl\.?\s+/i,'')}:depBuscar(md[1]);dir=dp&&dp.calle?dp.calle+' · Instalación '+md[1]+(dp.deposito&&dp.deposito!==md[1]?' · Dep. '+dp.deposito:''):'Instalación Redexis '+md[1]}}
   /* el piso en el trozo siguiente: «PANADEROS, 8 - 4ºC» */
   if(dir&&!/[ºª]|bajo|\bbj\b/i.test(dir)){const k=partes.indexOf(dir);if(k>=0&&/^(\d{1,2}\s*[ºª°]\s*[A-Za-z]{0,4}|bj\.?\s*[A-Za-z]{0,4}|bajo\s*[A-Za-z]{0,4})\.?$/i.test(partes[k+1]||''))dir+=', '+partes[k+1]}
   /* escrito a mano en una línea con guiones («… - ROSARIO, 3 - 3ºE - ALBACETE - PACO - 637…») */

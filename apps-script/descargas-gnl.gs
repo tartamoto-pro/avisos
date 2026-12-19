@@ -277,10 +277,18 @@ function filasGlp_(csv) {
     // columnas que no conocemos (dirección, nº de depósito…): se apuntan tal cual con su título
     var cabOrig = lin[0].split(';'), extra = [], conocidas = [iCod, iNiv, iFec, iObs, iPed, iAcl, iMun, iNom];
     c.forEach(function (v, i) { if (v && conocidas.indexOf(i) < 0) extra.push((cabOrig[i] || '').trim() + ': ' + v); });
-    var iDir = col(/direcc|domicilio|calle|ubicac|emplaz/), iDep = col(/^(?!nivel).*deposito|^ndep|^dep/);
+    var iDir = col(/direcc|domicilio|calle|ubicac|emplaz|lugardeentrega|lugar/), iDep = col(/^(?!nivel).*deposito|^ndep|^dep/), iLim = col(/^fechalimite/), iKg = col(/^kilos/), iAyu = col(/^necesitaayuda/);
+    conocidas = conocidas.concat([iDir, iDep, iLim, iKg, iAyu]);
+    extra = []; c.forEach(function (v, i) { if (v && conocidas.indexOf(i) < 0) extra.push((cabOrig[i] || '').trim() + ': ' + v); });
+    // «CL PRINCIPE DE ASTURIAS 45/02500/TOBARRA/Albacete» → calle, código postal, pueblo
+    var dirTxt = iDir >= 0 ? c[iDir] : '', mun = municipio_(c[iMun]), cp = '';
+    var trozos = dirTxt.split('/').map(function (x) { return x.trim(); }).filter(Boolean);
+    if (trozos.length >= 3) { dirTxt = trozos[0]; cp = /^\d{5}$/.test(trozos[1]) ? trozos[1] : ''; if (!mun) mun = municipio_(trozos[cp ? 2 : 1]); }
+    var lim = (iLim >= 0 ? c[iLim] : '').match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
     var dep = (iDep >= 0 ? c[iDep] : '') || ((l.match(/\bG[A-Z0-9]{5,8}\b/) || [])[0] || '');
-    return { codigo: c[iCod] || '', nivel: c[iNiv] || '', fecha: f ? f[3] + '-' + ('0' + f[2]).slice(-2) + '-' + ('0' + f[1]).slice(-2) : '', obs: c[iObs] || '', pedido: c[iPed] || '', acl: c[iAcl] || '', municipio: municipio_(c[iMun]), nombre: (c[iNom] || '').replace(/^dep\.?\s+/i, ''),
-      direccion: iDir >= 0 ? c[iDir] : '', deposito: dep, extra: extra.filter(function (x) { return x.indexOf(dep) < 0 || !dep; }) };
+    return { codigo: c[iCod] || '', nivel: c[iNiv] || '', fecha: f ? f[3] + '-' + ('0' + f[2]).slice(-2) + '-' + ('0' + f[1]).slice(-2) : '', obs: c[iObs] || '', pedido: c[iPed] || '', acl: c[iAcl] || '', municipio: mun, nombre: (c[iNom] || '').replace(/^dep\.?\s+/i, ''),
+      direccion: dirTxt, cp: cp, deposito: dep, limite: lim ? lim[1] + '/' + lim[2] : '', kilos: iKg >= 0 ? String(c[iKg]).replace(/,0+$/, '').trim() : '', ayuda: iAyu >= 0 ? c[iAyu] : '',
+      extra: extra.filter(function (x) { return x.indexOf(dep) < 0 || !dep; }) };
   }).filter(function (r) { return r.codigo && r.fecha; });
 }
 function avisosGlp_() {
@@ -296,6 +304,9 @@ function avisosGlp_() {
           lin.push('⛽ DESCARGA GLP · ' + (/^5/.test(r.codigo) ? 'Instalación y depósito nº ' : 'Código de instalación: ') + r.codigo + ' · Nivel del depósito: ' + r.nivel + ' %');   // los que empiezan por 5: mismo número de instalación y de depósito
           if (r.deposito && r.deposito !== r.codigo) lin.push('Depósito nº ' + r.deposito);
           if (r.direccion) lin.push('Dirección: ' + r.direccion + (r.municipio ? ', ' + r.municipio : ''));
+          if (r.limite) lin.push('Plazo para descargar: hasta el ' + r.limite);
+          if (r.kilos) lin.push('Kilos solicitados: ' + r.kilos);
+          if (/^s/i.test(r.ayuda)) lin.push('Necesita ayuda: SÍ');
           r.extra.forEach(function (x) { if (!r.direccion || x.indexOf(r.direccion) < 0) lin.push(x); });
           if (r.obs) lin.push(r.obs);
           if (r.acl) lin.push(r.acl);
