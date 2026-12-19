@@ -425,6 +425,10 @@ function cliDir(a){
   dir=partes.find(x=>VIA_RE.test(x)&&/\d/.test(x))||'';
   if(!dir)dir=partes.find(x=>/^[A-Za-zÁÉÍÓÚÑáéíóúñ .ºª]{3,},?\s*\d+[A-Za-z]?\b/.test(x)&&!esTel(x)&&!/[6789](?:[\s.]*\d){8}/.test(x)&&!esDni(x)&&!/aver|revis|presup|error|euros|€/i.test(x)&&(!ap||x.indexOf(ap[0])<0))||'';
   if(!dir&&ap){const r=txt.slice(txt.indexOf(ap[0])+ap[0].length).replace(/^\s*[A-Z]?\d{7,8}[A-Z]\s*/,'').match(/^\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .ºª\/]+,?\s*\d+[^\n\t\-–]{0,12})/);if(r)dir=r[1];}
+  /* orden de Redexis sobre un depósito: «000030616905 / PLA-TDP / DEP BLOQUE VILLA ROMANA / 50120460 ⇥ CAPITAL DEL AJO / LAS PEDROÑERAS / 16660 / Cuenca» */
+  {const mp=sinEtq(a.texto).replace(/\s+/g,' ').trim().match(/^(\d{8,12})\s*\/\s*([A-Z]{2,5}-[A-Z]{2,5})\s*\/\s*(.+?)\s*\/\s*(\d{8})\s+(.+)$/i);
+   if(mp){const dr=mp[5].split('/').map(x=>x.trim()).filter(Boolean),k=dr.findIndex(x=>/^\d{5}$/.test(x)),cal=k>=2?dr.slice(0,k-1).join(' '):'',dt=depBuscar(mp[4]);
+     return{nom:titCase(mp[3].replace(/^dep\.?\s+/i,'Dep. ')),dir:titCase(((dt&&dt.calle)||cal)+' · Depósito '+((dt&&dt.deposito)||mp[4])).replace(/\b(g[a-z]?\d{5,7})\b/gi,m=>m.toUpperCase())}}}
   /* depósito de Redexis: «50164366 RDX DEP PEDRO SALAMANCA ROMERO - LAS PEDROÑERAS» */
   {const md=sinEtq(a.texto).trim().match(/^(\d{6,10})\s+(?:rdx|redexis)\s+dep(?:[oó]sito)?\.?\s+([^\n]+?)(?:\s+[-–]\s+([^\n]+))?(?:\n|$)/i);if(md){nom=md[2];const T=sinEtq(a.texto),dl=T.match(/^\s*direcci[oó]n\s*:\s*([^,\n]+)/im),dt=depBuscar(md[1]),dp=dl?{calle:dl[1].replace(/^cl\.?\s+/i,''),deposito:dt&&dt.deposito}:dt;
     /* se enseña el nº de depósito (GT850000…); si no se sabe, el código de instalación */
@@ -653,6 +657,7 @@ const puebloLargo=a=>{const t=' '+sinTilde(textoPue(a)).replace(/[^a-z0-9ñ]+/g,
   /* Redexis de fuera de la lista: «⇥ CUENCA / CUENCA / 16003 / …» */
   if(!best){const m=sinEtq(a.texto).trim().match(/^\d{6,10}\s+(?:rdx|redexis)\s+dep\S*\s+[^\n]+?\s+[-–]\s+([^\n]+)/i);if(m)best=titCase(m[1].trim().toLowerCase())}
   if(!best){const m=sinEtq(a.texto).trim().match(/^(\d{6,10})\s+(?:rdx|redexis)\s+dep/i);const dp=m&&depBuscar(m[1]);if(dp&&dp.pueblo)best=titCase(dp.pueblo.toLowerCase())}
+  if(!best){const m=sinEtq(a.texto).match(/\/\s*([A-Za-zÁÉÍÓÚÑáéíóúñ .\-]+?)\s*\/\s*\d{5}\s*\/\s*(cuenca|albacete|valencia|murcia|toledo|ciudad real)\b/i);if(m)best=titCase(m[1])}
   if(!best){const m=sinEtq(a.texto).match(/\t\s*([A-Za-zÁÉÍÓÚÑáéíóúñ .\-]+?)\s*\/\s*[A-Za-zÁÉÍÓÚÑáéíóúñ .\-]+\s*\/\s*\d{4,5}\b/);if(m)best=titCase(m[1])}
   return best};
 /* nombres cortos para enseñar (el largo se sigue usando para buscar y para el historial) */
