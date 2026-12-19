@@ -267,6 +267,7 @@ form.f{max-height:92vh;overflow:auto;padding:18px;display:grid;grid-template-col
   <div class="w"><span class="cl">Etiquetas <small>(puedes marcar varias)</small></span><div class="chips" id="fetq"></div></div>
   <div class="w" id="fcomw"><span class="cl">Comentarios <small>(los ve también el técnico en su móvil)</small></span><div id="fcoml" class="coml"></div>
     <div class="comn"><input id="fcomt" placeholder="Escribe un comentario: el cliente ha llamado, pieza pedida…"><button type="button" id="fcomb">Añadir</button></div></div>
+  <div class="w" id="fhisw"><span class="cl">Historial de la caldera <small>(visitas de los técnicos a esta dirección)</small></span><div id="fhisl" class="coml"><button type="button" id="fhisb" class="mini">🕘 Ver historial</button></div></div>
   <div class="act"><button type="button" class="del" id="fdel">Borrar</button><button type="button" id="fcer">Cerrar aviso</button><button type="button" id="fcan">Cancelar</button><button class="pri">Guardar</button></div>
 </form></dialog>
 
@@ -538,10 +539,36 @@ let editId=null,fEmp='',fTipos=[],fEst='pend',fEtq=[];
 function chipsEtq(){$('fetq').innerHTML=ETIQ.map(([k,i,t])=>`<button type="button" data-q="${k}" aria-pressed="${fEtq.includes(k)}">${i} ${t}</button>`).join('')}
 const fechaCom=t=>{if(/^\d{4}-\d\d-\d\d$/.test(t||''))return +t.slice(8)+'/'+(+t.slice(5,7));const d=new Date(t);return isNaN(d)?'':d.getDate()+'/'+(d.getMonth()+1)+' '+pad(d.getHours())+':'+pad(d.getMinutes())};
 function pintarComs(a){
+  pintarHist(a);
   $('fcomw').style.display=a?'':'none';if(!a)return;
   const l=coments(a);
   $('fcoml').innerHTML=l.length?l.map(c=>`<div class="com"><b>${esc(c.q||'')}</b> <small>${fechaCom(c.t)}</small><div>${esc(c.x||'')}</div></div>`).join(''):'<div class="com vac">Todavía no hay comentarios.</div>';
   $('fcoml').scrollTop=1e6;
+}
+/* ---------- Historial de visitas (pestaña «Visitas»): la misma clave que usa la app de los técnicos ---------- */
+function visClave(a){
+  const d=cliDir(a).dir||'';const m=d.match(/^(.+?)[,\s]+(\d+)\b\s*,?\s*(.*)$/);if(!m)return null;
+  const c=sinTilde(m[1]).replace(/^(c\/|calle|cl|c\.|avda\.?|avenida|av\.?|plaza|pza\.?|pz\.?|paseo|ps\.?|ctra\.?|carretera|camino|cm\.?|pasaje|pje\.?|travesia|trv\.?|ronda|rd\.?|urbanizacion|urb\.?)\s+/,'').replace(/^(de los|de las|de la|del|de)\s+/,'').replace(/[^a-z0-9ñ]/g,'');
+  const po=sinTilde(pueblo(a)||'Albacete').replace(/[^a-z0-9ñ]/g,'');
+  const pi=sinTilde(m[3]).replace(/,?\s*\d{5}\b.*$/,'').replace(/bajo/g,'bj').replace(/izquierda|izda|izq/g,'i').replace(/derecha|dcha|dch|der/g,'d').replace(/[^a-z0-9ñ]/g,'');
+  return c?{k:c+'|'+m[2]+'|'+po,pi,txt:d+(pueblo(a)?' · '+pueblo(a):'')}:null;
+}
+const VIS_EST={ok:'✓ Realizado',pendrep:'⏳ Pendiente',nohecho:'✗ No hecho'};
+function pintarHist(a){
+  $('fhisw').style.display=a?'':'none';if(!a)return;
+  $('fhisl').innerHTML='<button type="button" id="fhisb" class="mini">🕘 Ver historial</button>';
+  $('fhisb').onclick=()=>verHist(a);
+}
+async function verHist(a){
+  const v=visClave(a);
+  if(!v){$('fhisl').innerHTML='<div class="com vac">No se ve bien la calle y el número de este aviso para buscar el historial.</div>';return}
+  $('fhisl').innerHTML='<div class="com vac">Cargando…</div>';
+  try{
+    const r=await fetch(API+'?clave='+encodeURIComponent(clave)+'&historial='+encodeURIComponent(v.k));const d=await r.json();if(!d.ok)throw new Error(d.error);
+    const vs=(d.visitas||[]).filter(x=>!v.pi||!x.piso||x.piso===v.pi).sort((x,y)=>x.fecha<y.fecha?1:-1);
+    $('fhisl').innerHTML=`<div class="com vac" style="font-size:.85rem">📍 ${esc(v.txt)}</div>`+(vs.length?vs.map(x=>{const f=String(x.fecha||'').split('-');
+      return `<div class="com"><b>${f.length===3?f[2]+'/'+f[1]+'/'+f[0]:esc(x.fecha)} · ${esc(x.tec)}</b> · ${esc(x.tipo||'')}${VIS_EST[x.estado]?' · <b>'+VIS_EST[x.estado]+'</b>':''}${x.hecho?'<div>'+esc(x.hecho)+'</div>':''}${x.motivo?'<div><i>'+esc(x.motivo)+'</i></div>':''}${x.caldera?'<div><small>🔥 '+esc(x.caldera)+'</small></div>':''}</div>`}).join(''):'<div class="com vac">No hay visitas apuntadas en esta dirección.</div>');
+  }catch(e){$('fhisl').innerHTML='<div class="com vac">No se ha podido cargar el historial (¿falta poner el script nuevo?).</div>'}
 }
 async function comentar(){
   const a=st.avisos.find(x=>x.id===editId),x=$('fcomt').value.trim();if(!a||!x)return;
