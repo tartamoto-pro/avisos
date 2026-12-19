@@ -121,6 +121,33 @@ function depositos_() {
   });
 }
 
+function guardarDeposito_(d, quien) {
+  var libro = SpreadsheetApp.getActiveSpreadsheet(), h = libro.getSheetByName('Depositos');
+  if (!h) { h = libro.insertSheet('Depositos'); h.appendRow(['claves', 'deposito', 'pueblo', 'calle', 'texto', 'volumen', 'coords', 'guardado']); }
+  var ncol = Math.max(h.getLastColumn(), 1);
+  var cab = h.getRange(1, 1, 1, ncol).getDisplayValues()[0].map(function (c) { return String(c).trim().toLowerCase(); });
+  ['claves', 'deposito', 'pueblo', 'calle', 'texto', 'volumen', 'coords', 'guardado'].forEach(function (c) {
+    if (cab.indexOf(c) < 0) { cab.push(c); h.getRange(1, cab.length).setValue(c).setFontWeight('bold'); }
+  });
+  var col = function (c) { return cab.indexOf(c) + 1; };
+  var cod = String(d.codigo).toUpperCase().trim(), n = h.getLastRow(), fila = 0;
+  if (n > 1) {
+    var cl = h.getRange(2, col('claves'), n - 1, 1).getDisplayValues();
+    for (var i = 0; i < cl.length; i++) if ((' ' + String(cl[i][0]).toUpperCase() + ' ').indexOf(' ' + cod + ' ') >= 0) { fila = i + 2; break; }
+  }
+  var hoy = Utilities.formatDate(new Date(), 'Europe/Madrid', 'dd/MM/yyyy');
+  if (!fila) {
+    fila = n + 1;
+    h.getRange(fila, col('claves')).setNumberFormat('@').setValue(cod);
+    if (/^5/.test(cod)) h.getRange(fila, col('deposito')).setNumberFormat('@').setValue(cod);
+    if (d.pueblo) h.getRange(fila, col('pueblo')).setValue(String(d.pueblo));
+    if (d.calle) h.getRange(fila, col('calle')).setValue(String(d.calle));
+    if (d.nombre) h.getRange(fila, col('texto')).setValue(String(d.nombre));
+  }
+  h.getRange(fila, col('coords')).setNumberFormat('@').setValue(String(d.coords).replace(/\s+/g, ''));
+  h.getRange(fila, col('guardado')).setValue(quien + ' · ' + hoy + (d.precision ? ' · ±' + d.precision + ' m' : ''));
+}
+
 function respuesta_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -141,6 +168,12 @@ function doPost(e) {
   var cerrojo = LockService.getScriptLock();
   cerrojo.waitLock(20000);
   try {
+    // Ubicación de un depósito guardada desde la app (botón «📍 Guardar ubicación del depósito»)
+    if (datos.deposito && datos.deposito.codigo && datos.deposito.coords) {
+      guardarDeposito_(datos.deposito, String(datos.quien || ''));
+      SpreadsheetApp.flush();
+      return respuesta_({ ok: true, depositos: depositos_() });
+    }
     // Visitas de los técnicos al historial (solo eso: respuesta corta)
     if (datos.visitas) {
       datos.visitas.forEach(function (v) { v.tec = v.tec || String(datos.quien || ''); guardarVisita_(v); });
