@@ -55,6 +55,60 @@ function leer_() {
   });
 }
 
+// ---------- Historial de visitas a cada caldera (pestaña «Visitas») ----------
+// Una fila por técnico, dirección y día. Solo el día, sin hora.
+var HOJA_VIS = 'Visitas';
+var COL_VIS = ['clave', 'piso', 'fecha', 'tec', 'dir', 'caldera', 'tipo', 'hecho', 'estado', 'motivo'];
+
+function hojaVis_() {
+  var libro = SpreadsheetApp.getActiveSpreadsheet();
+  var h = libro.getSheetByName(HOJA_VIS);
+  if (!h) {
+    h = libro.insertSheet(HOJA_VIS);
+    h.appendRow(COL_VIS);
+    h.setFrozenRows(1);
+    h.getRange(1, 1, 1, COL_VIS.length).setFontWeight('bold');
+    h.getRange(1, 1, h.getMaxRows(), COL_VIS.length).setNumberFormat('@');
+  }
+  return h;
+}
+
+function guardarVisita_(v) {
+  var clave = String(v.clave || '').slice(0, 200);
+  if (!clave || !v.tec) return;
+  var h = hojaVis_();
+  var piso = String(v.piso || ''), fecha = String(v.fecha || '').slice(0, 10), tec = String(v.tec);
+  var n = h.getLastRow();
+  var filas = n > 1 ? h.getRange(2, 1, n - 1, COL_VIS.length).getDisplayValues() : [];
+  var i = -1;
+  for (var k = filas.length - 1; k >= 0; k--) {
+    if (filas[k][0] === clave && filas[k][1] === piso && filas[k][2] === fecha && filas[k][3] === tec) { i = k; break; }
+  }
+  var previo = i >= 0 ? filas[i] : null;
+  var fila = COL_VIS.map(function (c, k) {
+    var x = v[c] === undefined || v[c] === null ? '' : String(v[c]).slice(0, 500);
+    if (c === 'fecha') x = fecha;
+    // Lo que no se manda se queda como estaba; «hecho» se va juntando (revisión + avería el mismo día)
+    if (previo && x === '') return previo[k];
+    if (previo && c === 'hecho' && previo[k] && previo[k].indexOf(x) < 0 && x.indexOf(previo[k]) < 0) return previo[k] + ' · ' + x;
+    if (previo && c === 'tipo' && previo[k] && previo[k] !== x && previo[k].indexOf(x) < 0) return previo[k] + ' + ' + x;
+    return x;
+  });
+  var r = i >= 0 ? i + 2 : n + 1;
+  if (r > h.getMaxRows()) h.insertRowsAfter(h.getMaxRows(), 200);
+  var rango = h.getRange(r, 1, 1, COL_VIS.length);
+  rango.setNumberFormat('@');
+  rango.setValues([fila]);
+}
+
+function historial_(clave) {
+  var h = hojaVis_(), n = h.getLastRow();
+  if (n < 2) return [];
+  return h.getRange(2, 1, n - 1, COL_VIS.length).getDisplayValues()
+    .filter(function (f) { return f[0] === clave; })
+    .map(function (f) { var o = {}; COL_VIS.forEach(function (c, i) { o[c] = f[i]; }); return o; });
+}
+
 function respuesta_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -62,6 +116,7 @@ function respuesta_(obj) {
 function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.clave !== CLAVE) return respuesta_({ ok: false, error: 'clave' });
+  if (p.historial) return respuesta_({ ok: true, visitas: historial_(String(p.historial)) });
   return respuesta_({ ok: true, avisos: leer_(), hora: new Date().toISOString() });
 }
 
@@ -73,6 +128,12 @@ function doPost(e) {
   var cerrojo = LockService.getScriptLock();
   cerrojo.waitLock(20000);
   try {
+    // Visitas de los técnicos al historial (solo eso: respuesta corta)
+    if (datos.visitas) {
+      datos.visitas.forEach(function (v) { v.tec = v.tec || String(datos.quien || ''); guardarVisita_(v); });
+      SpreadsheetApp.flush();
+      return respuesta_({ ok: true });
+    }
     var h = hoja_();
     var ahora = new Date().toISOString();
     var quien = String(datos.quien || '');
