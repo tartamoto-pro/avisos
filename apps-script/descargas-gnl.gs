@@ -273,7 +273,7 @@ function filasGlp_(csv) {
   var iCod = col(/^codigo/), iNiv = col(/^nivel/), iFec = col(/^fecha/), iObs = col(/^observ/), iPed = col(/^pedido/), iAcl = col(/^aclarac/), iMun = col(/^municip/), iNom = col(/^nombre/);
   return lin.slice(1).map(function (l) {
     var c = l.split(';').map(function (x) { return x.trim(); });
-    var f = (c[iFec] || '').match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
+    var f = String(c[iFec] || '').match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
     // columnas que no conocemos (dirección, nº de depósito…): se apuntan tal cual con su título
     var cabOrig = lin[0].split(';'), extra = [], conocidas = [iCod, iNiv, iFec, iObs, iPed, iAcl, iMun, iNom];
     c.forEach(function (v, i) { if (v && conocidas.indexOf(i) < 0) extra.push((cabOrig[i] || '').trim() + ': ' + v); });
@@ -281,13 +281,13 @@ function filasGlp_(csv) {
     conocidas = conocidas.concat([iDir, iDep, iLim, iKg, iAyu]);
     extra = []; c.forEach(function (v, i) { if (v && conocidas.indexOf(i) < 0) extra.push((cabOrig[i] || '').trim() + ': ' + v); });
     // «CL PRINCIPE DE ASTURIAS 45/02500/TOBARRA/Albacete» → calle, código postal, pueblo
-    var dirTxt = iDir >= 0 ? c[iDir] : '', mun = municipio_(c[iMun]), cp = '';
+    var dirTxt = String((iDir >= 0 && c[iDir]) || ''), mun = municipio_(iMun >= 0 ? c[iMun] : ''), cp = '';
     var trozos = dirTxt.split('/').map(function (x) { return x.trim(); }).filter(Boolean);
     if (trozos.length >= 3) { dirTxt = trozos[0]; cp = /^\d{5}$/.test(trozos[1]) ? trozos[1] : ''; if (!mun) mun = municipio_(trozos[cp ? 2 : 1]); }
-    var lim = (iLim >= 0 ? c[iLim] : '').match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
-    var dep = (iDep >= 0 ? c[iDep] : '') || ((l.match(/\bG[A-Z0-9]{5,8}\b/) || [])[0] || '');
+    var lim = String((iLim >= 0 && c[iLim]) || '').match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
+    var dep = String((iDep >= 0 && c[iDep]) || '') || ((l.match(/\bG[A-Z0-9]{5,8}\b/) || [])[0] || '');
     return { codigo: c[iCod] || '', nivel: c[iNiv] || '', fecha: f ? f[3] + '-' + ('0' + f[2]).slice(-2) + '-' + ('0' + f[1]).slice(-2) : '', obs: c[iObs] || '', pedido: c[iPed] || '', acl: c[iAcl] || '', municipio: mun, nombre: (c[iNom] || '').replace(/^dep\.?\s+/i, ''),
-      direccion: dirTxt, cp: cp, deposito: dep, limite: lim ? lim[1] + '/' + lim[2] : '', kilos: iKg >= 0 ? String(c[iKg]).replace(/,0+$/, '').trim() : '', ayuda: iAyu >= 0 ? c[iAyu] : '',
+      direccion: dirTxt, cp: cp, deposito: dep, limite: lim ? lim[1] + '/' + lim[2] : '', kilos: iKg >= 0 ? String(c[iKg] || '').replace(/,0+$/, '').trim() : '', ayuda: iAyu >= 0 ? String(c[iAyu] || '') : '',
       extra: extra.filter(function (x) { return x.indexOf(dep) < 0 || !dep; }) };
   }).filter(function (r) { return r.codigo && r.fecha; });
 }
