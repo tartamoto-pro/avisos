@@ -795,8 +795,8 @@ $('fdel').onclick=()=>{const b=$('fdel');if(!b.dataset.seguro){b.dataset.seguro=
 $('dlg').addEventListener('close',()=>{const b=$('fdel');delete b.dataset.seguro;b.textContent='Borrar';if(REMOTO)subir()});
 $('nuevo').onclick=()=>abrir(null);
 $('grid').onclick=e=>{
-  const bp=e.target.closest('[data-pue]');if(bp){const p=bp.dataset.pue;st.pue=st.pue===p?'':p;renderGrid();return}
-  const bd=e.target.closest('[data-desc]');if(bd){const k=bd.dataset.desc;st.desc=st.desc===k?'':k;renderGrid();return}
+  const bp=e.target.closest('[data-pue]');if(bp){const p=bp.dataset.pue;st.pue=st.pue===p?'':p;st.desc='';renderGrid();return}  /* un solo filtro a la vez */
+  const bd=e.target.closest('[data-desc]');if(bd){const k=bd.dataset.desc;st.desc=st.desc===k?'':k;st.pue='';renderGrid();return}
   if(st.colocar){const c=e.target.closest('.drop');if(!c||c.dataset.t===undefined||!c.dataset.f)return;
     const a=st.avisos.find(x=>x.id===st.colocar.id);st.colocar=null;if(!a)return all();
     const prev={tec:a.tec,fecha:a.fecha};a.tec=c.dataset.t;a.fecha=c.dataset.f;a.hora=c.dataset.h?hueco(a.tec,a.fecha,c.dataset.h,a.id):'';
