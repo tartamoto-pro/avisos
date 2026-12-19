@@ -285,7 +285,7 @@ function avisosGlp_() {
         filasGlp_(txt).forEach(function (r) {
           // mismo formato que escribe la oficina, así la app lo lee igual («50164366 RDX DEP NOMBRE - PUEBLO»)
           var lin = [r.codigo + ' RDX DEP ' + r.nombre + (r.municipio ? ' - ' + r.municipio : '')];
-          lin.push('⛽ DESCARGA GLP · Nivel del depósito: ' + r.nivel + ' %');
+          lin.push('⛽ DESCARGA GLP · Código de instalación: ' + r.codigo + ' · Nivel del depósito: ' + r.nivel + ' %');
           if (r.obs) lin.push(r.obs);
           if (r.acl) lin.push(r.acl);
           if (r.pedido) lin.push('Pedido Redexis: ' + r.pedido);
