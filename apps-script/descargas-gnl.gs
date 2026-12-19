@@ -1,0 +1,280 @@
+/**
+ * Descargas de GNL — lee los correos del Centro de Control de Redexis y apunta cada descarga
+ * en la página de avisos de la oficina, en la columna «GNL», con su día y su hora.
+ *
+ * Cómo ponerlo en marcha (en la cuenta de Gmail donde LLEGAN esos correos):
+ *  1. Entra en script.google.com con esa cuenta → «Nuevo proyecto».
+ *  2. Borra lo que haya, pega este archivo entero y pon abajo la CLAVE de los avisos.
+ *  3. Guarda (disquete).
+ *  4. Arriba, en el desplegable de funciones, elige «probar» y pulsa ▶ Ejecutar.
+ *     La primera vez pide permisos (Gmail y conectarse a la hoja de avisos): acéptalos.
+ *     En «Registro de ejecución» verás qué descargas ha entendido, SIN apuntar nada.
+ *  5. Si está bien, elige «instalar» y pulsa ▶ Ejecutar. Desde ese momento revisa el correo cada 10 minutos.
+ *
+ * Qué hace:
+ *  - Junta todos los correos de una misma descarga (el original, «MODIFICACION:», «RE:», el del nº de pedido…)
+ *    por el asunto, y se queda con lo último que diga Redexis.
+ *  - Solo apunta nuestras plantas (Hellín, Tobarra y Casas-Ibáñez). Si va compartida con otra (Denia…), lo pone en el texto.
+ *  - Lo tachado en el correo no cuenta. Si cambian el día, cambia el aviso; si quitan una planta o anulan, se borra
+ *    (si ya estaba asignado a un técnico no se borra: se marca «❌ ANULADA» y se deja un comentario).
+ */
+
+var URL_AVISOS = 'https://script.google.com/macros/s/AKfycbzAIHMj1ZlMJWXcYKGs1K8TueL8IcV_91yHPABzSwBlFWr9S1EhdyYmPpL-RbLR-k8ZNg/exec';
+var CLAVE = 'pon-aqui-la-clave-de-los-avisos';
+var REMITENTE = 'cce.redexisgas@redexis.es';
+var DIAS = 30;                 // cuántos días atrás mira el correo
+var COLUMNA = 'GNL';           // «técnico» donde caen las descargas nuevas
+
+// Nuestras plantas: cómo pueden venir escritas → cómo se apuntan
+var PLANTAS = [
+  { re: /hell[ií]n/i, nombre: 'Hellín' },
+  { re: /tobarra/i, nombre: 'Tobarra' },
+  { re: /casas[\s\-]*(de\s+)?ib[aá][ñn]ez/i, nombre: 'Casas-Ibáñez' }
+];
+
+var DIAS_SEM = { lunes: 1, martes: 2, miercoles: 3, jueves: 4, viernes: 5, sabado: 6, domingo: 0 };
+var MESES = { enero: 1, febrero: 2, marzo: 3, abril: 4, mayo: 5, junio: 6, julio: 7, agosto: 8, septiembre: 9, setiembre: 9, octubre: 10, noviembre: 11, diciembre: 12 };
+
+function sinTilde_(t) { return String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase(); }
+
+/* Asunto sin «RE:», «RV:», «MODIFICACION:»… para juntar los correos de la misma descarga */
+function asuntoBase_(s) {
+  var t = String(s || '').trim(), antes;
+  do {
+    antes = t;
+    t = t.replace(/^\s*(re|rv|fw|fwd|reenviado|respuesta|modificaci[oó]n|modificado|cambio|anulaci[oó]n|anulada|anulado|urgente|importante|aviso)\s*[:\-]\s*/i, '');
+  } while (t !== antes);
+  return sinTilde_(t).replace(/\s+/g, ' ').trim();
+}
+
+/* HTML del correo → texto, quitando lo tachado y lo citado (el correo anterior que va debajo) */
+function textoCorreo_(html, plano) {
+  var h = String(html || '');
+  if (h) {
+    h = h.replace(/<(s|strike|del)\b[^>]*>[\s\S]*?<\/\1>/gi, ' ');
+    // trozos con estilo tachado (Outlook)
+    for (var i = 0; i < 5; i++) h = h.replace(/<(span|font|p|div|td)\b[^>]*line-through[^>]*>(?:(?!<\1\b)[\s\S])*?<\/\1>/gi, ' ');
+    h = h.replace(/<div[^>]*(gmail_quote|divRplyFwdMsg|OutlookMessageHeader|x_divRplyFwdMsg)[\s\S]*$/i, '');
+    h = h.replace(/<blockquote[\s\S]*$/i, '');
+    h = h.replace(/<(br|\/p|\/div|\/tr|\/li|\/h\d)\b[^>]*>/gi, '\n').replace(/<[^>]+>/g, ' ')
+      .replace(/&nbsp;/g, ' ').replace(/&amp;/g, '&').replace(/&lt;/g, '<').replace(/&gt;/g, '>').replace(/&#(\d+);/g, function (m, n) { return String.fromCharCode(n); })
+      .replace(/&[a-z]+;/gi, ' ');
+  } else h = String(plano || '');
+  // corta en la cabecera del correo citado
+  var lineas = h.split(/\n/), fuera = [];
+  for (var k = 0; k < lineas.length; k++) {
+    var l = lineas[k].replace(/\s+/g, ' ').trim();
+    if (/^(de|from)\s*:\s.*(@|centro control)/i.test(l) || /^enviado el\s*:/i.test(l) || /^-{2,}\s*(mensaje original|original message)/i.test(l) || /^el .{5,80} escribi[oó]:?$/i.test(l)) break;
+    if (/^>/.test(l)) continue;
+    fuera.push(l);
+  }
+  return fuera.join('\n');
+}
+
+/* Lo que dice UN correo: plantas (con %), días y horas, nº de pedido, si anula */
+function leerCorreo_(texto, fechaCorreo) {
+  var t = texto, r = { plantas: [], otras: [], dias: [], pedido: '', anula: false, carga: '' };
+  // plantas con porcentaje: «1º Planta de HELLÍN (80%)»
+  var reP = /(?:(\d)\s*[ºª°o]\.?\s*)?planta\s+(?:de\s+)?(?:gnl\s+)?(?:de\s+)?([A-Za-zÁÉÍÓÚÑáéíóúñ\-\. ]+?)\s*\(\s*(\d{1,3})\s*%\s*\)/gi, m;
+  while ((m = reP.exec(t))) {
+    var nom = m[2].trim(), pct = Number(m[3]), orden = Number(m[1] || 0);
+    var nuestra = PLANTAS.filter(function (p) { return p.re.test(nom); })[0];
+    if (nuestra) { if (pct > 0 && !r.plantas.some(function (x) { return x.nombre === nuestra.nombre; })) r.plantas.push({ nombre: nuestra.nombre, pct: pct, orden: orden }); }
+    else if (pct > 0) r.otras.push({ nombre: nom.replace(/\s+/g, ' ').toUpperCase(), pct: pct, orden: orden });
+  }
+  // sin porcentajes: «Planta GNL de CASAS IBAÑEZ» → entera
+  if (!r.plantas.length && !r.otras.length) {
+    PLANTAS.forEach(function (p) { if (new RegExp('planta[^\\n]{0,25}' + p.re.source, 'i').test(t)) r.plantas.push({ nombre: p.nombre, pct: 100, orden: 0 }); });
+  }
+  // «ANULANDO la del martes»
+  var anuladoDia = {};
+  var reA = /anula\w*\s+(?:la|el|las|los)?\s*(?:del?\s+|de\s+la\s+del?\s+)?(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)/gi;
+  while ((m = reA.exec(t))) anuladoDia[DIAS_SEM[sinTilde_(m[1])]] = true;
+  // días: «Lunes 21 de diciembre 10:00 horas 1 cisterna»
+  var reD = /(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s+(\d{1,2})\s+de\s+([a-z]+)\s+(?:a\s+las\s+)?(\d{1,2})(?:[:\.h](\d{2}))?\s*(?:h\b\.?|horas?)?\s*[-–]?\s*(\d+)?\s*cisternas?/gi;
+  while ((m = reD.exec(t))) {
+    var ds = DIAS_SEM[sinTilde_(m[1])], mes = MESES[sinTilde_(m[3])];
+    if (!mes || anuladoDia[ds]) continue;
+    var anyo = fechaCorreo.getFullYear();
+    if (mes < fechaCorreo.getMonth() + 1 - 6) anyo++;            // diciembre → enero
+    var f = anyo + '-' + ('0' + mes).slice(-2) + '-' + ('0' + m[2]).slice(-2);
+    var hora = ('0' + m[4]).slice(-2) + ':' + (m[5] || '00');
+    var resto = t.slice(m.index, m.index + 300).split('\n')[0];
+    var nped = (resto.match(/n[ºo°]\.?\s*(\d{5,})/i) || [])[1] || '';
+    var carga = (resto.match(/carga el d[ií]a (\d{1,2})[^\n]*?terminal de ([^\n(.]+?)\s*(\(|\.|$)/i) || []);
+    r.dias.push({ fecha: f, hora: hora, cisternas: Number(m[6] || 1), pedido: nped, carga: carga[1] ? 'carga el día ' + carga[1] + ' en la Terminal de ' + carga[2].trim() : '' });
+  }
+  var pe = t.match(/n[ºo°]\.?\s*(?:de\s+)?pedido\s*:?\s*(\d{5,})/i); if (pe) r.pedido = pe[1];
+  if (!r.dias.length && /\banula(d[oa]s?|mos|r)\b|\bse anula\b|\bqueda anulad/i.test(t)) r.anula = true;
+  return r;
+}
+
+/* Junta los correos de una descarga y da cómo queda al final */
+function planDescarga_(correos) {
+  var plan = null, pedido = '';
+  correos.sort(function (a, b) { return a.fecha - b.fecha; }).forEach(function (c) {
+    var r = leerCorreo_(c.texto, c.fecha);
+    if (r.dias.length) {
+      // «MODIFICACION», «retrasamos», «adelantamos», «anulando», «quedando»…: la lista nueva sustituye a la anterior.
+      // Si no (p. ej. «Pedimos cisterna para este sábado» o «Adjuntamos nº de pedido»), se añade o se actualiza ese día.
+      var cambia = /modific|anula|adelant|retras|cambi|quedando|sustitu|en lugar de|en vez de/i.test(c.asunto + '\n' + c.texto);
+      var dias = r.dias;
+      if (plan && !cambia && !plan.anulada) {
+        dias = plan.dias.filter(function (d) { return !r.dias.some(function (x) { return x.fecha === d.fecha; }); }).concat(r.dias)
+          .sort(function (x, y) { return x.fecha < y.fecha ? -1 : 1; });
+      }
+      plan = { plantas: r.plantas.length ? r.plantas : (plan ? plan.plantas : []), otras: r.plantas.length ? r.otras : (plan ? plan.otras : []), dias: dias, asunto: c.asunto };
+    } else if (r.plantas.length && plan) { plan.plantas = r.plantas; plan.otras = r.otras; }
+    else if (r.anula) plan = { plantas: [], otras: [], dias: [], asunto: c.asunto, anulada: true };
+    if (r.pedido) pedido = r.pedido;
+  });
+  if (plan) {
+    plan.pedido = pedido;
+    // sin plantas en el texto: las del asunto («Descargas de GNL para la Planta de Hellín …»)
+    if (!plan.plantas.length && !plan.anulada) {
+      var asu = correos.map(function (c) { return c.asunto; }).join(' ');
+      PLANTAS.forEach(function (p) { if (p.re.test(asu)) plan.plantas.push({ nombre: p.nombre, pct: 100, orden: 0 }); });
+    }
+  }
+  return plan;
+}
+
+/* Número de aviso: uno por descarga, planta y día. Si Redexis mueve una descarga de día, se queda con el mismo número. */
+function ponerIds_(base, lista, antes) {
+  var porPlanta = {};
+  lista.forEach(function (a) { (porPlanta[a.planta] = porPlanta[a.planta] || []).push(a); });
+  Object.keys(porPlanta).forEach(function (pl) {
+    var viejos = Object.keys(antes).filter(function (id) { return antes[id].planta === pl; });
+    var libres = viejos.slice(), sinId = [];
+    porPlanta[pl].forEach(function (a) {
+      var mismo = libres.filter(function (id) { return antes[id].fecha === a.fecha; })[0];
+      if (mismo) { a.id = Number(mismo); libres.splice(libres.indexOf(mismo), 1); } else sinId.push(a);
+    });
+    // una descarga cambiada de día (o varias, en el mismo orden)
+    var libresFut = libres.filter(function (id) { return antes[id].fecha >= hoy_(); }).sort(function (x, y) { return antes[x].fecha < antes[y].fecha ? -1 : 1; });
+    sinId.sort(function (x, y) { return x.fecha < y.fecha ? -1 : 1; });
+    if (libresFut.length && libresFut.length === sinId.length) sinId.forEach(function (a, i) { a.id = Number(libresFut[i]); });
+    else sinId.forEach(function (a) { a.id = idAviso_(base, pl, a.fecha); });
+  });
+}
+function hoy_() { return Utilities.formatDate(new Date(), 'Europe/Madrid', 'yyyy-MM-dd'); }
+
+function idAviso_(base, planta, n) {
+  var s = base + '|' + planta + '|' + n, h = 0;
+  for (var i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) % 2147483647;
+  return 8000000000000 + h;      // número fijo para cada descarga y planta
+}
+
+/* Avisos que tienen que existir según los correos */
+function avisosDe_(base, plan) {
+  var out = [];
+  if (!plan) return out;
+  var orden = plan.plantas.concat(plan.otras).filter(function (p) { return p.orden; }).sort(function (a, b) { return a.orden - b.orden; });
+  plan.dias.forEach(function (d, n) {
+    plan.plantas.forEach(function (p) {
+      var comp = plan.plantas.concat(plan.otras).filter(function (x) { return x.nombre !== p.nombre; });
+      var lin = ['⛽ DESCARGA GNL · ' + p.nombre.toUpperCase() + (p.pct && p.pct < 100 ? ' (' + p.pct + ' %)' : ' (entera)')];
+      if (comp.length) lin.push('Cisterna compartida con ' + comp.map(function (x) { return x.nombre + ' (' + x.pct + ' %)'; }).join(', '));
+      if (orden.length > 1 && p.orden) {
+        var antes = orden.filter(function (x) { return x.orden < p.orden; });
+        lin.push(p.orden + 'º destino' + (antes.length ? ' · después de ' + antes.map(function (x) { return x.nombre; }).join(', ') + ' (la hora es la de llegada al 1º)' : ''));
+      }
+      if (d.cisternas > 1) lin.push(d.cisternas + ' cisternas');
+      if (d.carga) lin.push('La cisterna ' + d.carga);
+      var ped = d.pedido || plan.pedido;
+      if (ped) lin.push('Nº de pedido: ' + ped);
+      lin.push('Correo de Redexis: ' + plan.asunto);
+      out.push({ planta: p.nombre, fecha: d.fecha, hora: d.hora, emp: 'Redexis', tipo: 'Descarga GNL', texto: lin.join('\n') });
+    });
+  });
+  return out;
+}
+
+function correosAgrupados_() {
+  var hilos = GmailApp.search('from:' + REMITENTE + ' newer_than:' + DIAS + 'd', 0, 100), grupos = {};
+  hilos.forEach(function (h) {
+    h.getMessages().forEach(function (m) {
+      if (String(m.getFrom()).toLowerCase().indexOf(REMITENTE) < 0) return;
+      var asunto = m.getSubject();
+      if (!/gnl|descarga|cisterna/i.test(asunto)) return;
+      var b = asuntoBase_(asunto);
+      (grupos[b] = grupos[b] || []).push({ fecha: m.getDate(), asunto: asunto, texto: textoCorreo_(m.getBody(), m.getPlainBody()) });
+    });
+  });
+  return grupos;
+}
+
+function api_(cuerpo) {
+  var r = UrlFetchApp.fetch(URL_AVISOS, { method: 'post', contentType: 'text/plain;charset=utf-8', payload: JSON.stringify(cuerpo), muteHttpExceptions: true });
+  var j = JSON.parse(r.getContentText()); if (!j.ok) throw new Error('Avisos: ' + (j.error || 'error'));
+  return j;
+}
+function avisosActuales_() {
+  var r = UrlFetchApp.fetch(URL_AVISOS + '?clave=' + encodeURIComponent(CLAVE), { muteHttpExceptions: true });
+  var j = JSON.parse(r.getContentText()); if (!j.ok) throw new Error('Avisos: ' + (j.error || 'error') + ' (¿clave bien puesta?)');
+  return j.avisos || [];
+}
+
+/* Ver qué entiende de los correos, sin apuntar nada */
+function probar() {
+  var g = correosAgrupados_();
+  Object.keys(g).forEach(function (b) {
+    var plan = planDescarga_(g[b]);
+    Logger.log('━━ ' + b + '  (' + g[b].length + ' correos)');
+    if (!plan) { Logger.log('   no he encontrado día ni hora'); return; }
+    if (plan.anulada) Logger.log('   ANULADA');
+    avisosDe_(b, plan).forEach(function (a) { if (a.fecha < hoy_()) return; Logger.log('   ' + a.fecha + ' ' + a.hora + '\n' + a.texto.replace(/^/gm, '      ')); });
+    if (!plan.plantas.length && !plan.anulada) Logger.log('   no es de nuestras plantas');
+  });
+}
+
+/* Lo que hace cada 10 minutos */
+function revisarDescargas() {
+  var props = PropertiesService.getScriptProperties();
+  var g = correosAgrupados_(), actuales = null, guardar = [], borrar = [], comentarios = [];
+  Object.keys(g).forEach(function (b) {
+    var plan = planDescarga_(g[b]);
+    var clave = 'g:' + idAviso_(b, '', 0);
+    var antes = JSON.parse(props.getProperty(clave) || '{}');     // id → { planta, fecha, firma } ya apuntado
+    var quiero = avisosDe_(b, plan);
+    ponerIds_(b, quiero, antes);
+    // las descargas ya pasadas no se crean (al ponerlo en marcha no se llena de avisos viejos)
+    quiero = quiero.filter(function (a) { return a.fecha >= hoy_() || antes[a.id]; });
+    var ahora = {};
+    quiero.forEach(function (a) { ahora[a.id] = { planta: a.planta, fecha: a.fecha, firma: a.fecha + ' ' + a.hora + '\n' + a.texto }; });
+    if (JSON.stringify(antes) === JSON.stringify(ahora)) return;   // nada nuevo
+    if (!actuales) actuales = avisosActuales_();
+    quiero.forEach(function (a) {
+      if (antes[a.id] && antes[a.id].firma === ahora[a.id].firma) return;
+      var ya = actuales.filter(function (x) { return Number(x.id) === a.id; })[0];
+      if (!ya) guardar.push({ id: a.id, fecha: a.fecha, hora: a.hora, tec: COLUMNA, emp: a.emp, tipo: a.tipo, texto: a.texto, estado: 'pend', motivo: '', por: 'Redexis' });
+      else {
+        guardar.push({ id: a.id, fecha: a.fecha, hora: a.hora, texto: a.texto });   // el técnico asignado y el estado no se tocan
+        if (ya.fecha !== a.fecha || ya.hora !== a.hora) comentarios.push({ id: a.id, texto: 'Redexis la ha cambiado: ahora ' + a.fecha.split('-').reverse().join('/') + ' a las ' + a.hora + ' (antes ' + String(ya.fecha).split('-').reverse().join('/') + ' ' + ya.hora + ').' });
+      }
+    });
+    Object.keys(antes).forEach(function (id) {
+      if (ahora[id]) return;
+      if (antes[id].fecha < hoy_()) return;                        // ya pasó: no se toca
+      var ya = actuales.filter(function (x) { return String(x.id) === String(id); })[0];
+      if (!ya) return;
+      if (!ya.tec || ya.tec === COLUMNA) borrar.push(Number(id));
+      else {
+        if (!/^❌ ANULADA/.test(ya.texto)) guardar.push({ id: Number(id), texto: '❌ ANULADA POR REDEXIS\n' + ya.texto });
+        comentarios.push({ id: Number(id), texto: 'Redexis ha anulado esta descarga (o la ha quitado de esta planta).' });
+      }
+    });
+    props.setProperty(clave, JSON.stringify(ahora));
+  });
+  if (guardar.length || borrar.length) api_({ clave: CLAVE, quien: 'Correo Redexis', guardar: guardar, borrar: borrar });
+  comentarios.forEach(function (c) { api_({ clave: CLAVE, quien: 'Correo Redexis', comentar: c }); });
+  if (guardar.length || borrar.length) Logger.log('Apuntadas/cambiadas: ' + guardar.length + ' · borradas: ' + borrar.length);
+}
+
+/* Pone en marcha la revisión cada 10 minutos (ejecutar una sola vez) */
+function instalar() {
+  ScriptApp.getProjectTriggers().forEach(function (t) { if (t.getHandlerFunction() === 'revisarDescargas') ScriptApp.deleteTrigger(t); });
+  ScriptApp.newTrigger('revisarDescargas').timeBased().everyMinutes(10).create();
+  revisarDescargas();
+  Logger.log('Listo: revisa los correos de Redexis cada 10 minutos.');
+}
