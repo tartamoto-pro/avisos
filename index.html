@@ -358,8 +358,8 @@ header.marca .zoom button:last-child{border-radius:0 10px 10px 0;margin-left:-1.
 </script>
 <script>
 {
-/* «GNL» y «GLP»: columnas donde caen solas las descargas de los correos de Redexis; la oficina las arrastra al técnico que vaya */
-const TECS=[['GNL','#0e7490'],['GLP','#6d28d9'],['Oscar','#e4572e'],['Fran','#c2185b'],['Mateo','#3a6ea5'],['Rafa','#2a9d8f'],['Álvaro','#c99700'],['Mario','#7b5a3c'],['Pepe','#8e5bb5']];
+/* «GNL - GLP»: columna donde caen solas las descargas de los correos de Redexis; la oficina las arrastra al técnico que vaya */
+const TECS=[['GNL - GLP','#0e7490'],['Oscar','#e4572e'],['Fran','#c2185b'],['Mateo','#3a6ea5'],['Rafa','#2a9d8f'],['Álvaro','#c99700'],['Mario','#7b5a3c'],['Pepe','#8e5bb5']];
 const EMP={Butanhogar:['Revisión caldera','Avería caldera'],Repsol:['Revisión caldera','Avería caldera','Revisión granel','Avería granel'],Redexis:['Alta','Baja','Corte','Reanudación','Inspección','Corrección de anomalías','Descarga GNL','Descarga GLP'],Otros:[]};
 const etiqueta=a=>a.emp?a.emp+(a.tipo?' · '+a.tipo:''):'';
 const COL=Object.fromEntries(TECS);COL['']='#f26a1b';
@@ -471,8 +471,7 @@ const CLAVE_ST=REMOTO?'avisos-ui':'avisos-demo5';
 let st;try{st=JSON.parse(localStorage.getItem(CLAVE_ST))}catch(e){}
 if(REMOTO&&st)st.avisos=[];
 if(!st||!Array.isArray(st.avisos))st={avisos:REMOTO?[]:muestra(),sem:0,vista:'dias',ver:TECS.map(t=>t[0]).concat(''),ptec:'Oscar',pdia:HOY,modo:'retraso'};
-if(Array.isArray(st.ver)&&!st.verGNL){if(!st.ver.includes('GNL'))st.ver.unshift('GNL');st.verGNL=1}
-if(Array.isArray(st.ver)&&!st.verGLP){if(!st.ver.includes('GLP'))st.ver.splice(1,0,'GLP');st.verGLP=1}
+if(Array.isArray(st.ver)&&!st.verDesc){st.ver=st.ver.filter(t=>t!=='GNL'&&t!=='GLP');if(!st.ver.includes('GNL - GLP'))st.ver.unshift('GNL - GLP');st.verDesc=1}
 // Al abrir la página se empieza siempre en la semana y el día de hoy
 st.sem=0;st.dia=REF;st.pdia=REF;st.noId=null;st.colocar=null;if(['porasig','norea','pendrep','archivo','buscar'].includes(st.vista))st.vista='dias';st.q='';
 const save=()=>{

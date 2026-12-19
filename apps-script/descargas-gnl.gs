@@ -24,8 +24,9 @@ var URL_AVISOS = 'https://script.google.com/macros/s/AKfycbzAIHMj1ZlMJWXcYKGs1K8
 var CLAVE = 'pon-aqui-la-clave-de-los-avisos';
 var REMITENTE = 'cce.redexisgas@redexis.es';
 var DIAS = 30;                 // cuántos días atrás mira el correo
-var COLUMNA = 'GNL';           // «técnico» donde caen las descargas nuevas de GNL
-var COLUMNA_GLP = 'GLP';       // … y las de GLP
+var COLUMNA = 'GNL - GLP';     // «técnico» donde caen las descargas nuevas (GNL y GLP)
+var COLUMNA_GLP = COLUMNA;
+var VIEJAS = ['GNL', 'GLP'];   // nombres de columna de antes: cuentan como «sin asignar»
 
 // Nuestras plantas: cómo pueden venir escritas → cómo se apuntan
 var PLANTAS = [
@@ -305,6 +306,12 @@ function avisosGlp_() {
 /* Lo que hace cada 10 minutos */
 function revisarDescargas() {
   var props = PropertiesService.getScriptProperties();
+  // una sola vez: lo que estaba sin asignar en las columnas antiguas «GNL» o «GLP» pasa a «GNL - GLP»
+  if (!props.getProperty('columnaUnica')) {
+    var mover = avisosActuales_().filter(function (x) { return VIEJAS.indexOf(x.tec) >= 0; }).map(function (x) { return { id: Number(x.id), tec: COLUMNA }; });
+    if (mover.length) api_({ clave: CLAVE, quien: 'Correo Redexis', guardar: mover });
+    props.setProperty('columnaUnica', '1');
+  }
   var g = correosAgrupados_(), actuales = null, guardar = [], borrar = [], comentarios = [];
   Object.keys(g).forEach(function (b) {
     var plan = planDescarga_(g[b]);
@@ -332,7 +339,7 @@ function revisarDescargas() {
       if (antes[id].fecha < hoy_()) return;                        // ya pasó: no se toca
       var ya = actuales.filter(function (x) { return String(x.id) === String(id); })[0];
       if (!ya) return;
-      if (!ya.tec || ya.tec === COLUMNA) borrar.push(Number(id));
+      if (!ya.tec || ya.tec === COLUMNA || VIEJAS.indexOf(ya.tec) >= 0) borrar.push(Number(id));
       else {
         if (!/^❌ ANULADA/.test(ya.texto)) guardar.push({ id: Number(id), texto: '❌ ANULADA POR REDEXIS\n' + ya.texto });
         comentarios.push({ id: Number(id), texto: 'Redexis ha anulado esta descarga (o la ha quitado de esta planta).' });
@@ -348,7 +355,7 @@ function revisarDescargas() {
     var ya = actuales.filter(function (x) { return Number(x.id) === a.id; })[0];
     if (!ya) guardar.push({ id: a.id, fecha: a.fecha, hora: '', tec: COLUMNA_GLP, emp: a.emp, tipo: a.tipo, texto: a.texto, estado: 'pend', motivo: '', por: 'Redexis' });
     else {
-      guardar.push(ya.tec === COLUMNA ? { id: a.id, fecha: a.fecha, texto: a.texto, tec: COLUMNA_GLP } : { id: a.id, fecha: a.fecha, texto: a.texto });
+      guardar.push(VIEJAS.indexOf(ya.tec) >= 0 ? { id: a.id, fecha: a.fecha, texto: a.texto, tec: COLUMNA_GLP } : { id: a.id, fecha: a.fecha, texto: a.texto });
       if (ya.fecha !== a.fecha) comentarios.push({ id: a.id, texto: 'Redexis ha cambiado el día: ahora ' + a.fecha.split('-').reverse().join('/') + '.' });
     }
     props.setProperty(k, firma);
