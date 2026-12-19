@@ -24,7 +24,8 @@ var URL_AVISOS = 'https://script.google.com/macros/s/AKfycbzAIHMj1ZlMJWXcYKGs1K8
 var CLAVE = 'pon-aqui-la-clave-de-los-avisos';
 var REMITENTE = 'cce.redexisgas@redexis.es';
 var DIAS = 30;                 // cuántos días atrás mira el correo
-var COLUMNA = 'GNL';           // «técnico» donde caen las descargas nuevas
+var COLUMNA = 'GNL';           // «técnico» donde caen las descargas nuevas de GNL
+var COLUMNA_GLP = 'GLP';       // … y las de GLP
 
 // Nuestras plantas: cómo pueden venir escritas → cómo se apuntan
 var PLANTAS = [
@@ -341,13 +342,13 @@ function revisarDescargas() {
   });
   // GLP: se crean y, si Redexis cambia la fecha del mismo pedido, se actualizan (no se borran)
   avisosGlp_().forEach(function (a) {
-    var k = 'glp:' + a.id, firma = a.fecha + '\n' + a.texto, antes = props.getProperty(k);
+    var k = 'glp2:' + a.id, firma = a.fecha + '\n' + a.texto, antes = props.getProperty(k);
     if (antes === firma || (!antes && a.fecha < hoy_())) return;
     if (!actuales) actuales = avisosActuales_();
     var ya = actuales.filter(function (x) { return Number(x.id) === a.id; })[0];
-    if (!ya) guardar.push({ id: a.id, fecha: a.fecha, hora: '', tec: COLUMNA, emp: a.emp, tipo: a.tipo, texto: a.texto, estado: 'pend', motivo: '', por: 'Redexis' });
+    if (!ya) guardar.push({ id: a.id, fecha: a.fecha, hora: '', tec: COLUMNA_GLP, emp: a.emp, tipo: a.tipo, texto: a.texto, estado: 'pend', motivo: '', por: 'Redexis' });
     else {
-      guardar.push({ id: a.id, fecha: a.fecha, texto: a.texto });
+      guardar.push(ya.tec === COLUMNA ? { id: a.id, fecha: a.fecha, texto: a.texto, tec: COLUMNA_GLP } : { id: a.id, fecha: a.fecha, texto: a.texto });
       if (ya.fecha !== a.fecha) comentarios.push({ id: a.id, texto: 'Redexis ha cambiado el día: ahora ' + a.fecha.split('-').reverse().join('/') + '.' });
     }
     props.setProperty(k, firma);
