@@ -109,6 +109,18 @@ function historial_(clave) {
     .map(function (f) { var o = {}; COL_VIS.forEach(function (c, i) { o[c] = f[i]; }); return o; });
 }
 
+// ---------- Depósitos de Redexis (pestaña «Depositos», importada del Excel) ----------
+// Columnas: claves (códigos de instalación y nº de depósito, separados por espacios), deposito, pueblo, calle, texto, volumen
+function depositos_() {
+  var h = SpreadsheetApp.getActiveSpreadsheet().getSheetByName('Depositos');
+  if (!h || h.getLastRow() < 2) return [];
+  var f = h.getRange(1, 1, h.getLastRow(), h.getLastColumn()).getDisplayValues();
+  var cab = f[0].map(function (c) { return String(c).trim().toLowerCase(); });
+  return f.slice(1).filter(function (r) { return r.join('').trim(); }).map(function (r) {
+    var o = {}; cab.forEach(function (c, i) { o[c] = r[i]; }); return o;
+  });
+}
+
 function respuesta_(obj) {
   return ContentService.createTextOutput(JSON.stringify(obj)).setMimeType(ContentService.MimeType.JSON);
 }
@@ -117,6 +129,7 @@ function doGet(e) {
   var p = (e && e.parameter) || {};
   if (p.clave !== CLAVE) return respuesta_({ ok: false, error: 'clave' });
   if (p.historial) return respuesta_({ ok: true, visitas: historial_(String(p.historial)) });
+  if (p.depositos) return respuesta_({ ok: true, depositos: depositos_() });
   return respuesta_({ ok: true, avisos: leer_(), hora: new Date().toISOString() });
 }
 

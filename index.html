@@ -423,7 +423,7 @@ function cliDir(a){
   if(!dir)dir=partes.find(x=>/^[A-Za-zÁÉÍÓÚÑáéíóúñ .ºª]{3,},?\s*\d+[A-Za-z]?\b/.test(x)&&!esTel(x)&&!/[6789](?:[\s.]*\d){8}/.test(x)&&!esDni(x)&&!/aver|revis|presup|error|euros|€/i.test(x)&&(!ap||x.indexOf(ap[0])<0))||'';
   if(!dir&&ap){const r=txt.slice(txt.indexOf(ap[0])+ap[0].length).replace(/^\s*[A-Z]?\d{7,8}[A-Z]\s*/,'').match(/^\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .ºª\/]+,?\s*\d+[^\n\t\-–]{0,12})/);if(r)dir=r[1];}
   /* depósito de Redexis: «50164366 RDX DEP PEDRO SALAMANCA ROMERO - LAS PEDROÑERAS» */
-  {const md=sinEtq(a.texto).trim().match(/^(\d{6,10})\s+(?:rdx|redexis)\s+dep(?:[oó]sito)?\.?\s+([^\n]+?)(?:\s+[-–]\s+([^\n]+))?(?:\n|$)/i);if(md){nom=md[2];dir='Instalación Redexis '+md[1]}}
+  {const md=sinEtq(a.texto).trim().match(/^(\d{6,10})\s+(?:rdx|redexis)\s+dep(?:[oó]sito)?\.?\s+([^\n]+?)(?:\s+[-–]\s+([^\n]+))?(?:\n|$)/i);if(md){nom=md[2];const dp=depBuscar(md[1]);dir=dp&&dp.calle?dp.calle+' · Instalación '+md[1]+(dp.deposito&&dp.deposito!==md[1]?' · Dep. '+dp.deposito:''):'Instalación Redexis '+md[1]}}
   /* el piso en el trozo siguiente: «PANADEROS, 8 - 4ºC» */
   if(dir&&!/[ºª]|bajo|\bbj\b/i.test(dir)){const k=partes.indexOf(dir);if(k>=0&&/^(\d{1,2}\s*[ºª°]\s*[A-Za-z]{0,4}|bj\.?\s*[A-Za-z]{0,4}|bajo\s*[A-Za-z]{0,4})\.?$/i.test(partes[k+1]||''))dir+=', '+partes[k+1]}
   /* escrito a mano en una línea con guiones («… - ROSARIO, 3 - 3ºE - ALBACETE - PACO - 637…») */
@@ -507,13 +507,17 @@ function cargarServidor(lista){
   st.avisos=lista.map(a=>{const l=limpio(a);l.coment=a.coment||'';if(fl.has(l.id))l.flash=fl.get(l.id);return l});
   base=new Map(st.avisos.map(a=>[a.id,JSON.stringify(limpio(a))]));cargado=true;
 }
+/* Depósitos de Redexis (pestaña «Depositos» de la hoja): por código de instalación → calle, pueblo y nº de depósito */
+let DEP=[],depT=0;
+async function depTraer(){if(!clave||Date.now()-depT<36e5)return;depT=Date.now();try{const r=await fetch(API+'?clave='+encodeURIComponent(clave)+'&depositos=1');const d=await r.json();if(d.ok&&d.depositos){DEP=d.depositos;all()}}catch(e){}}
+const depBuscar=c=>{c=String(c||'').toUpperCase();return c?DEP.find(x=>(' '+String(x.claves||'').toUpperCase()+' ').includes(' '+c+' ')):null};
 async function traer(){
   if(!REMOTO||!clave||enviando||document.hidden)return;
   try{
     const r=await fetch(API+'?clave='+encodeURIComponent(clave));const d=await r.json();
     if(!d.ok){if(d.error==='clave')pedirClave('La clave no es correcta.');return}
     if(enviando||(cargado&&hayCambios())||ocupado())return;
-    cargarServidor(d.avisos);all();estadoSync('Al día · '+horaCorta());
+    cargarServidor(d.avisos);all();estadoSync('Al día · '+horaCorta());depTraer();
   }catch(e){estadoSync('Sin conexión · reintentando…',true)}
 }
 async function subir(){
@@ -637,6 +641,7 @@ const pueblo=a=>{const t=' '+sinTilde(sinEtq(a.texto)).replace(/[^a-z0-9ñ]+/g,'
   const ab=t.lastIndexOf(' ab ');if(ab>pos)best='Albacete';
   /* Redexis de fuera de la lista: «⇥ CUENCA / CUENCA / 16003 / …» */
   if(!best){const m=sinEtq(a.texto).trim().match(/^\d{6,10}\s+(?:rdx|redexis)\s+dep\S*\s+[^\n]+?\s+[-–]\s+([^\n]+)/i);if(m)best=titCase(m[1].trim().toLowerCase())}
+  if(!best){const m=sinEtq(a.texto).trim().match(/^(\d{6,10})\s+(?:rdx|redexis)\s+dep/i);const dp=m&&depBuscar(m[1]);if(dp&&dp.pueblo)best=titCase(dp.pueblo.toLowerCase())}
   if(!best){const m=sinEtq(a.texto).match(/\t\s*([A-Za-zÁÉÍÓÚÑáéíóúñ .\-]+?)\s*\/\s*[A-Za-zÁÉÍÓÚÑáéíóúñ .\-]+\s*\/\s*\d{4,5}\b/);if(m)best=titCase(m[1])}
   return best};
 // Al darle otro día/técnico/hora a un aviso pendiente o no hecho, vuelve a estar pendiente
