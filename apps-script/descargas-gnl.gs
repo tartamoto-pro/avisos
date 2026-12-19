@@ -274,7 +274,13 @@ function filasGlp_(csv) {
   return lin.slice(1).map(function (l) {
     var c = l.split(';').map(function (x) { return x.trim(); });
     var f = (c[iFec] || '').match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
-    return { codigo: c[iCod] || '', nivel: c[iNiv] || '', fecha: f ? f[3] + '-' + ('0' + f[2]).slice(-2) + '-' + ('0' + f[1]).slice(-2) : '', obs: c[iObs] || '', pedido: c[iPed] || '', acl: c[iAcl] || '', municipio: municipio_(c[iMun]), nombre: (c[iNom] || '').replace(/^dep\.?\s+/i, '') };
+    // columnas que no conocemos (dirección, nº de depósito…): se apuntan tal cual con su título
+    var cabOrig = lin[0].split(';'), extra = [], conocidas = [iCod, iNiv, iFec, iObs, iPed, iAcl, iMun, iNom];
+    c.forEach(function (v, i) { if (v && conocidas.indexOf(i) < 0) extra.push((cabOrig[i] || '').trim() + ': ' + v); });
+    var iDir = col(/direcc|domicilio|calle|ubicac|emplaz/), iDep = col(/^(?!nivel).*deposito|^ndep|^dep/);
+    var dep = (iDep >= 0 ? c[iDep] : '') || ((l.match(/\bG[A-Z0-9]{5,8}\b/) || [])[0] || '');
+    return { codigo: c[iCod] || '', nivel: c[iNiv] || '', fecha: f ? f[3] + '-' + ('0' + f[2]).slice(-2) + '-' + ('0' + f[1]).slice(-2) : '', obs: c[iObs] || '', pedido: c[iPed] || '', acl: c[iAcl] || '', municipio: municipio_(c[iMun]), nombre: (c[iNom] || '').replace(/^dep\.?\s+/i, ''),
+      direccion: iDir >= 0 ? c[iDir] : '', deposito: dep, extra: extra.filter(function (x) { return x.indexOf(dep) < 0 || !dep; }) };
   }).filter(function (r) { return r.codigo && r.fecha; });
 }
 function avisosGlp_() {
@@ -288,6 +294,9 @@ function avisosGlp_() {
           // mismo formato que escribe la oficina, así la app lo lee igual («50164366 RDX DEP NOMBRE - PUEBLO»)
           var lin = [r.codigo + ' RDX DEP ' + r.nombre + (r.municipio ? ' - ' + r.municipio : '')];
           lin.push('⛽ DESCARGA GLP · ' + (/^5/.test(r.codigo) ? 'Instalación y depósito nº ' : 'Código de instalación: ') + r.codigo + ' · Nivel del depósito: ' + r.nivel + ' %');   // los que empiezan por 5: mismo número de instalación y de depósito
+          if (r.deposito && r.deposito !== r.codigo) lin.push('Depósito nº ' + r.deposito);
+          if (r.direccion) lin.push('Dirección: ' + r.direccion + (r.municipio ? ', ' + r.municipio : ''));
+          r.extra.forEach(function (x) { if (!r.direccion || x.indexOf(r.direccion) < 0) lin.push(x); });
           if (r.obs) lin.push(r.obs);
           if (r.acl) lin.push(r.acl);
           if (r.pedido) lin.push('Pedido Redexis: ' + r.pedido);
