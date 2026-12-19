@@ -595,7 +595,7 @@ function chips(){
   $('ftipo').innerHTML=t.map(k=>`<button type="button" data-t="${k}" aria-pressed="${fTipos.includes(k)}">${k}</button>`).join('');
 }
 
-const semana=()=>{const l=add(lunes(ref),7*st.sem);return[0,1,2,3,4].map(i=>iso(add(l,i)))};/* de lunes a viernes: los sábados de momento no se trabaja */
+const semana=()=>{const l=add(lunes(ref),7*st.sem);return[0,1,2,3,4,5,6].map(i=>iso(add(l,i))).filter((d,i)=>i<5||st.avisos.some(a=>a.fecha===d&&a.estado!=='cerrado'))};/* de lunes a viernes; sábado y domingo solo si ese día hay algo (descargas de GNL) *//* de lunes a viernes: los sábados de momento no se trabaja */
 const ord=(x,y)=>(x.hora||'00').localeCompare(y.hora||'00');
 function card(a){
   const t=linea1(a.texto),ok=a.estado==='ok',no=a.estado==='nohecho',pr=a.estado==='pendrep';
@@ -795,7 +795,7 @@ $('grid').onclick=e=>{
 };
 const mover=n=>{
   if(st.vista!=='dia'){st.sem+=n;return all()}
-  let d=parse(st.dia);do{d=add(d,n)}while(d.getDay()===0||d.getDay()===6);
+  let d=parse(st.dia);do{d=add(d,n)}while((d.getDay()===0||d.getDay()===6)&&!st.avisos.some(a=>a.fecha===iso(d)&&a.estado!=='cerrado'));
   st.dia=iso(d);st.pdia=st.dia;st.sem=Math.round((lunes(d)-lunes(ref))/6048e5);all();
 };
 // Arrastrar y soltar avisos entre técnicos y horas
