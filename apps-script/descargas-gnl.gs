@@ -61,10 +61,14 @@ function textoCorreo_(html, plano) {
       .replace(/&[a-z]+;/gi, ' ');
   } else h = String(plano || '');
   // corta en la cabecera del correo citado
-  var lineas = h.split(/\n/), fuera = [];
+  var lineas = h.split(/\n/), fuera = [], hayTexto = 0;
   for (var k = 0; k < lineas.length; k++) {
     var l = lineas[k].replace(/\s+/g, ' ').trim();
-    if (/^(de|from)\s*:\s.*(@|centro control)/i.test(l) || /^enviado el\s*:/i.test(l) || /^-{2,}\s*(mensaje original|original message)/i.test(l) || /^el .{5,80} escribi[oó]:?$/i.test(l)) break;
+    var cab = /^(de|from)\s*:\s.*(@|centro control)/i.test(l) || /^(enviado|enviado el|sent|para|to|cc|asunto|subject)\s*:/i.test(l) || /^-{2,}\s*(mensaje (original|reenviado)|original message|forwarded message)/i.test(l) || /^el .{5,80} escribi[oó]:?$/i.test(l);
+    // correo reenviado: la cabecera va ARRIBA del todo (se salta); si va debajo del texto, es el correo citado (se corta)
+    if (cab) { if (hayTexto >= 2) break; continue; }
+    if (/^>/.test(l)) continue;
+    if (/[a-z]{3}/i.test(l) && !/^(buenos d[ií]as|buenas tardes|hola)\b/i.test(l)) hayTexto++;
     if (/^>/.test(l)) continue;
     fuera.push(l);
   }
@@ -191,11 +195,16 @@ function avisosDe_(base, plan) {
 }
 
 function correosAgrupados_() {
-  var hilos = GmailApp.search('from:' + REMITENTE + ' newer_than:' + DIAS + 'd', 0, 100), grupos = {};
+  var hilos = GmailApp.search('(from:' + REMITENTE + ' OR "' + REMITENTE + '") newer_than:' + DIAS + 'd', 0, 100), grupos = {};
   hilos.forEach(function (h) {
     h.getMessages().forEach(function (m) {
-      if (String(m.getFrom()).toLowerCase().indexOf(REMITENTE) < 0) return;
-      var asunto = m.getSubject();
+      var asunto = m.getSubject(), plano = m.getPlainBody() || '';
+      if (String(m.getFrom()).toLowerCase().indexOf(REMITENTE) < 0) {
+        // reenviado por alguien de la empresa: el original de Redexis va dentro
+        if (plano.toLowerCase().indexOf(REMITENTE) < 0) return;
+        var ma = plano.match(/^\s*(?:asunto|subject)\s*:\s*(.+)$/im); if (ma) asunto = ma[1].trim();
+      }
+      asunto = asunto.replace(/^\s*((rv|fw|fwd|reenviado)\s*:\s*)+/i, '');
       if (!/gnl|descarga|cisterna/i.test(asunto)) return;
       var b = asuntoBase_(asunto);
       (grupos[b] = grupos[b] || []).push({ fecha: m.getDate(), asunto: asunto, texto: textoCorreo_(m.getBody(), m.getPlainBody()) });
