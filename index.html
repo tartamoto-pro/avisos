@@ -555,7 +555,7 @@ function pintarComs(a){
 function visClave(a){
   const d=cliDir(a).dir||'';const m=d.match(/^(.+?)[,\s]+(\d+)\b\s*,?\s*(.*)$/);if(!m)return null;
   const c=sinTilde(m[1]).replace(/^(c\/|calle|cl|c\.|avda\.?|avenida|av\.?|plaza|pza\.?|pz\.?|paseo|ps\.?|ctra\.?|carretera|camino|cm\.?|pasaje|pje\.?|travesia|trv\.?|ronda|rd\.?|urbanizacion|urb\.?)\s+/,'').replace(/^(de los|de las|de la|del|de)\s+/,'').replace(/[^a-z0-9ñ]/g,'');
-  const po=sinTilde(pueblo(a)||'Albacete').replace(/[^a-z0-9ñ]/g,'');
+  const po=sinTilde(puebloLargo(a)||'Albacete').replace(/[^a-z0-9ñ]/g,'');
   const pi=sinTilde(m[3]).replace(/,?\s*\d{5}\b.*$/,'').replace(/bajo/g,'bj').replace(/izquierda|izda|izq/g,'i').replace(/derecha|dcha|dch|der/g,'d').replace(/[^a-z0-9ñ]/g,'');
   return c?{k:c+'|'+m[2]+'|'+po,pi,txt:d+(pueblo(a)?' · '+pueblo(a):'')}:null;
 }
@@ -636,7 +636,7 @@ const sinTilde=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').
 /* Municipio del aviso: se busca en el texto el pueblo de la provincia que salga más al final («AB» = Albacete) */
 const PUEBLOS=["Albacete", "Abengibre", "Alatoz", "Albatana", "Alborea", "Alcadozo", "Alcalá del Júcar", "Alcaraz", "Almansa", "Alpera", "Ayna", "Balazote", "Balsa de Ves", "El Ballestero", "Barrax", "Bienservida", "Bogarra", "Bonete", "El Bonillo", "Carcelén", "Casas de Juan Núñez", "Casas de Lázaro", "Casas de Ves", "Casas-Ibáñez", "Caudete", "Cenizate", "Chinchilla de Monte-Aragón", "Corral-Rubio", "Cotillas", "Elche de la Sierra", "Férez", "Fuensanta", "Fuente-Álamo", "Fuentealbilla", "La Gineta", "Golosalvo", "Hellín", "La Herrera", "Higueruela", "Hoya-Gonzalo", "Jorquera", "Letur", "Lezuza", "Liétor", "Madrigueras", "Mahora", "Masegoso", "Minaya", "Molinicos", "Montalvos", "Montealegre del Castillo", "Motilleja", "Munera", "Navas de Jorquera", "Nerpio", "Ontur", "Ossa de Montiel", "Paterna del Madera", "Peñas de San Pedro", "Peñascosa", "Pétrola", "Povedilla", "Pozo Cañada", "Pozo-Lorente", "Pozohondo", "Pozuelo", "La Recueja", "Riópar", "Robledo", "La Roda", "Salobre", "San Pedro", "Socovos", "Tarazona de la Mancha", "Tobarra", "Valdeganga", "Vianos", "Villa de Ves", "Villalgordo del Júcar", "Villamalea", "Villapalacios", "Villarrobledo", "Villatoya", "Villavaliente", "Villaverde de Guadalimar", "Viveros", "Yeste"];
 const PUE_N=PUEBLOS.flatMap(p=>[[p,sinTilde(p).replace(/[^a-z0-9ñ]+/g,' ').trim()],[p,sinTilde(p).replace(/-/g,'').replace(/[^a-z0-9ñ]+/g,' ').trim()]]); /* «Monte-Aragón» y «Montearagón» */
-const pueblo=a=>{const t=' '+sinTilde(sinEtq(a.texto)).replace(/[^a-z0-9ñ]+/g,' ').replace(/([a-zñ])\1{2,}/g,'$1$1')+' '; /* «VILLARRROBLEDO»: letra de más */let best='',pos=-1;
+const puebloLargo=a=>{const t=' '+sinTilde(sinEtq(a.texto)).replace(/[^a-z0-9ñ]+/g,' ').replace(/([a-zñ])\1{2,}/g,'$1$1')+' '; /* «VILLARRROBLEDO»: letra de más */let best='',pos=-1;
   if(!/\d/.test(t)&&t.trim().split(' ').length<=4&&!/\n/.test(sinEtq(a.texto).trim()))return''; /* «Luis Munera» es un nombre, no el pueblo */
   for(const [p,n] of PUE_N){const i=t.lastIndexOf(' '+n+' ');if(i>pos||(i===pos&&i>=0&&n.length>sinTilde(best).length)){pos=i;best=p}}
   const ab=t.lastIndexOf(' ab ');if(ab>pos)best='Albacete';
@@ -645,6 +645,9 @@ const pueblo=a=>{const t=' '+sinTilde(sinEtq(a.texto)).replace(/[^a-z0-9ñ]+/g,'
   if(!best){const m=sinEtq(a.texto).trim().match(/^(\d{6,10})\s+(?:rdx|redexis)\s+dep/i);const dp=m&&depBuscar(m[1]);if(dp&&dp.pueblo)best=titCase(dp.pueblo.toLowerCase())}
   if(!best){const m=sinEtq(a.texto).match(/\t\s*([A-Za-zÁÉÍÓÚÑáéíóúñ .\-]+?)\s*\/\s*[A-Za-zÁÉÍÓÚÑáéíóúñ .\-]+\s*\/\s*\d{4,5}\b/);if(m)best=titCase(m[1])}
   return best};
+/* nombres cortos para enseñar (el largo se sigue usando para buscar y para el historial) */
+const PUE_CORTO={'Chinchilla de Monte-Aragón':'Chinchilla','Chinchilla de Montearagón':'Chinchilla'};
+const pueblo=a=>{const p=puebloLargo(a);return PUE_CORTO[p]||p};
 // Al darle otro día/técnico/hora a un aviso pendiente o no hecho, vuelve a estar pendiente
 function reCitar(a,prev){
   if(a.estado==='pendrep'){const d=parse(prev.fecha);a.texto+=`\n— Visita ${d.getDate()}/${d.getMonth()+1} ${prev.tec||''}: pendiente (${a.motivo||''})`;a.estado='pend';a.motivo=''}
