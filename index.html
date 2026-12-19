@@ -28,6 +28,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .pri{background:var(--fl);border-color:var(--fl);color:#fff;font-weight:600}
 .hd{font-family:'Barlow Condensed',Barlow,sans-serif}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+.icodep{height:1.25em;width:auto;vertical-align:-.28em;margin-right:2px}
 </style>
 </head>
 <body>
@@ -635,6 +636,8 @@ const espera=a=>{const t0=desde(a);if(!t0)return null;const ms=Math.max(0,Date.n
   const txt=h<1?'hace menos de 1 hora':h<24?`hace ${Math.floor(h)} hora${Math.floor(h)===1?'':'s'}`:`hace ${Math.floor(d)} día${Math.floor(d)===1?'':'s'}`;
   const L=esAveria(a)?[1,2,3,5]:[2,4,7,10];return{txt,niv:L.filter(x=>d>=x).length}};
 const porAsig=()=>st.avisos.filter(a=>(a.estado==='pend'||a.estado==='cola')&&(!a.tec||!a.fecha||a.tec==='GNL - GLP'));  /* las descargas de la columna «GNL - GLP» también están por asignar */
+/* icono de depósito vertical (el mismo dibujo que la calculadora de GNL) */
+const ICO_DEP='<svg class="icodep" viewBox="0 0 24 32" aria-hidden="true"><rect x="3.5" y="1.5" width="17" height="25" rx="8.5" fill="#fff" stroke="#3d4b66" stroke-width="2"/><rect x="7.5" y="6" width="9" height="3" rx="1.2" fill="#16b981"/><path d="M12 11.5c2.6 2.6 3.6 4.2 3.6 6.2a3.6 3.6 0 0 1-7.2 0c0-1.3.6-2.4 1.5-3.2.1 1 .5 1.7 1.2 2-.4-1.9-.1-3.6.9-5z" fill="#f26a1b"/><path d="M8 26.5v4M16 26.5v4" stroke="#3d4b66" stroke-width="2" stroke-linecap="round"/></svg>';
 const descarga=a=>{const t=(a.tipo||'')+' '+sinEtq(a.texto||'');return /descarga\s*gnl/i.test(t)?'GNL':/descarga\s*glp/i.test(t)?'GLP':''};
 const pendRep=()=>st.avisos.filter(a=>a.estado==='pendrep');
 const sinTilde=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
@@ -676,7 +679,7 @@ function renderGrid(){
     const resumenPue=l=>{const c={};l.forEach(a=>{const p=pueblo(a)||'¿?';c[p]=(c[p]||0)+1});const k=Object.keys(c).sort((x,y)=>c[y]-c[x]||x.localeCompare(y));return k.length?`<div class="pues">${k.map(p=>`<button type="button" data-pue="${esc(p)}" aria-pressed="${st.pue===p}">📍 ${esc(p)} <b>${c[p]}</b></button>`).join('')}${st.pue?'<button type="button" data-pue="" class="todos">✕ Ver todos</button>':''}</div>`:''};
     const fPue=l=>(st.pue?l.filter(a=>(pueblo(a)||'¿?')===st.pue):l).filter(a=>!st.desc||descarga(a)===st.desc);
     /* filtros de descargas, como los de los pueblos */
-    const resumenDesc=l=>{const n={GNL:l.filter(a=>descarga(a)==='GNL').length,GLP:l.filter(a=>descarga(a)==='GLP').length};return n.GNL||n.GLP||st.desc?`<div class="pues">${['GNL','GLP'].filter(k=>n[k]||st.desc===k).map(k=>`<button type="button" data-desc="${k}" aria-pressed="${st.desc===k}">🛢️ Descargas ${k} <b>${n[k]}</b></button>`).join('')}${st.desc?'<button type="button" data-desc="" class="todos">✕ Todas</button>':''}</div>`:''};
+    const resumenDesc=l=>{const n={GNL:l.filter(a=>descarga(a)==='GNL').length,GLP:l.filter(a=>descarga(a)==='GLP').length};return n.GNL||n.GLP||st.desc?`<div class="pues">${['GNL','GLP'].filter(k=>n[k]||st.desc===k).map(k=>`<button type="button" data-desc="${k}" aria-pressed="${st.desc===k}">${ICO_DEP} Descargas ${k} <b>${n[k]}</b></button>`).join('')}${st.desc?'<button type="button" data-desc="" class="todos">✕ Todas</button>':''}</div>`:''};
     const col=(tit,sub,color,l)=>`<div class="nrcol" style="border-top:4px solid ${color}"><h3 class="hd">${tit}<span>${l.length}</span></h3><div class="nrsub">${sub}</div>${resumenDesc(l)}${resumenPue(l)}${fPue(l).sort((x,y)=>desde(y)-desde(x)).map(a=>{const e=espera(a),av=esAveria(a),x=a.fecha?parse(a.fecha):null;
       const vuelta=a.estado!=='pend'||!!(a.tec&&a.fecha),info=[x?(a.estado==='pend'&&!a.tec?'':'visita ')+DN[x.getDay()]+' '+x.getDate()+'/'+(x.getMonth()+1):'sin día',a.tec?esc(a.tec):'sin técnico',!vuelta&&a.por?esc(a.por):''].filter(Boolean).join(' · ');
       return`<div class="nrf esp${e?e.niv:0}">${av?'<span class="urg">🔧 Avería</span> ':''}${pueblo(a)?`<span class="pue">📍 ${esc(pueblo(a))}</span> `:''}${e?'⏱ '+e.txt.replace(/^hace menos de 1 hora$/,'<1 h').replace(/^hace (\d+) horas?$/,'$1 h').replace(/^hace (\d+) días?$/,'$1 d')+' · ':''}${info}</div><div class="espc esp${e?e.niv:0}">`+card(a)+'</div>'}).join('')||'<p class="nrsub">Ninguno.</p>'}</div>`;
