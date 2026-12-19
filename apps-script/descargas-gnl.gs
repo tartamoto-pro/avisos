@@ -1,6 +1,7 @@
 /**
- * Descargas de GNL — lee los correos del Centro de Control de Redexis y apunta cada descarga
+ * Descargas de GNL y GLP — lee los correos del Centro de Control de Redexis y apunta cada descarga
  * en la página de avisos de la oficina, en la columna «GNL», con su día y su hora.
+ * GNL: del texto del correo (plantas de Hellín, Tobarra y Casas-Ibáñez). GLP: del archivo .csv adjunto (depósitos).
  *
  * Cómo ponerlo en marcha (en la cuenta de Gmail donde LLEGAN esos correos):
  *  1. Entra en script.google.com con esa cuenta → «Nuevo proyecto».
@@ -253,6 +254,51 @@ function probar() {
     avisosDe_(b, plan).forEach(function (a) { if (a.fecha < hoy_()) return; Logger.log('   ' + a.fecha + ' ' + a.hora + '\n' + a.texto.replace(/^/gm, '      ')); });
     if (!plan.plantas.length && !plan.anulada) Logger.log('   no es de nuestras plantas');
   });
+  avisosGlp_().forEach(function (a) { if (a.fecha < hoy_()) return; Logger.log('━━ GLP ' + a.fecha + '\n' + a.texto.replace(/^/gm, '      ')); });
+}
+
+// ---------- Descargas de GLP: vienen en un archivo .csv adjunto, una fila por depósito ----------
+// Columnas: Código de instalación; Nivel del depósito %; Fecha Descarga; Observaciones; Pedido Redexis GAS; Aclaraciones; Municipio; Nombre Instalación
+function municipio_(m) {
+  var t = String(m || '').trim().replace(/^(LAS|LOS)(?=[A-ZÁÉÍÓÚÑ]{4})/i, '$1 ');       // «LASPEDROÑERAS» → «LAS PEDROÑERAS»
+  return t;
+}
+function filasGlp_(csv) {
+  var lin = String(csv || '').split(/\r?\n/).filter(function (l) { return l.trim(); });
+  if (lin.length < 2) return [];
+  var cab = lin[0].split(';').map(function (c) { return sinTilde_(c).replace(/[^a-z%]/g, ''); });
+  function col(re) { for (var i = 0; i < cab.length; i++) if (re.test(cab[i])) return i; return -1; }
+  var iCod = col(/^codigo/), iNiv = col(/^nivel/), iFec = col(/^fecha/), iObs = col(/^observ/), iPed = col(/^pedido/), iAcl = col(/^aclarac/), iMun = col(/^municip/), iNom = col(/^nombre/);
+  return lin.slice(1).map(function (l) {
+    var c = l.split(';').map(function (x) { return x.trim(); });
+    var f = (c[iFec] || '').match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
+    return { codigo: c[iCod] || '', nivel: c[iNiv] || '', fecha: f ? f[3] + '-' + ('0' + f[2]).slice(-2) + '-' + ('0' + f[1]).slice(-2) : '', obs: c[iObs] || '', pedido: c[iPed] || '', acl: c[iAcl] || '', municipio: municipio_(c[iMun]), nombre: (c[iNom] || '').replace(/^dep\.?\s+/i, '') };
+  }).filter(function (r) { return r.codigo && r.fecha; });
+}
+function avisosGlp_() {
+  var hilos = GmailApp.search('(from:' + REMITENTE + ' OR "' + REMITENTE + '") has:attachment newer_than:' + DIAS + 'd', 0, 100), out = [];
+  hilos.forEach(function (h) {
+    h.getMessages().forEach(function (m) {
+      m.getAttachments().forEach(function (at) {
+        if (!/\.csv$/i.test(at.getName()) || !/glp/i.test(at.getName() + ' ' + m.getSubject())) return;
+        var txt; try { txt = at.getDataAsString('windows-1252'); } catch (e) { txt = at.getDataAsString(); }
+        filasGlp_(txt).forEach(function (r) {
+          // mismo formato que escribe la oficina, así la app lo lee igual («50164366 RDX DEP NOMBRE - PUEBLO»)
+          var lin = [r.codigo + ' RDX DEP ' + r.nombre + (r.municipio ? ' - ' + r.municipio : '')];
+          lin.push('⛽ DESCARGA GLP · Nivel del depósito: ' + r.nivel + ' %');
+          if (r.obs) lin.push(r.obs);
+          if (r.acl) lin.push(r.acl);
+          if (r.pedido) lin.push('Pedido Redexis: ' + r.pedido);
+          lin.push('Antes de empezar y al acabar, llamar al Centro de Control de Redexis: 637441983');
+          var s = 'GLP|' + r.codigo + '|' + r.pedido, hh = 0;
+          for (var i = 0; i < s.length; i++) hh = (hh * 31 + s.charCodeAt(i)) % 2147483647;
+          out.push({ id: 8100000000000 + hh, fecha: r.fecha, hora: '', emp: 'Redexis', tipo: 'Descarga GLP', texto: lin.join('\n') });
+        });
+      });
+    });
+  });
+  var vistos = {};
+  return out.filter(function (a) { if (vistos[a.id]) return false; vistos[a.id] = 1; return true; });
 }
 
 /* Lo que hace cada 10 minutos */
@@ -292,6 +338,19 @@ function revisarDescargas() {
       }
     });
     props.setProperty(clave, JSON.stringify(ahora));
+  });
+  // GLP: se crean y, si Redexis cambia la fecha del mismo pedido, se actualizan (no se borran)
+  avisosGlp_().forEach(function (a) {
+    var k = 'glp:' + a.id, firma = a.fecha + '\n' + a.texto, antes = props.getProperty(k);
+    if (antes === firma || (!antes && a.fecha < hoy_())) return;
+    if (!actuales) actuales = avisosActuales_();
+    var ya = actuales.filter(function (x) { return Number(x.id) === a.id; })[0];
+    if (!ya) guardar.push({ id: a.id, fecha: a.fecha, hora: '', tec: COLUMNA, emp: a.emp, tipo: a.tipo, texto: a.texto, estado: 'pend', motivo: '', por: 'Redexis' });
+    else {
+      guardar.push({ id: a.id, fecha: a.fecha, texto: a.texto });
+      if (ya.fecha !== a.fecha) comentarios.push({ id: a.id, texto: 'Redexis ha cambiado el día: ahora ' + a.fecha.split('-').reverse().join('/') + '.' });
+    }
+    props.setProperty(k, firma);
   });
   if (guardar.length || borrar.length) api_({ clave: CLAVE, quien: 'Correo Redexis', guardar: guardar, borrar: borrar });
   comentarios.forEach(function (c) { api_({ clave: CLAVE, quien: 'Correo Redexis', comentar: c }); });
