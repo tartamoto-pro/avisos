@@ -407,6 +407,8 @@ function partesGuiones(linea, esPueblo){
 }
 
 function cliDir(a){
+  /* descarga de GNL: «⛽ DESCARGA GNL · HELLÍN (80 %)» → planta */
+  if(descarga(a)==='GNL'){const l=sinEtq(a.texto).split('\n')[0].replace(/^[^A-Za-zÁÉÍÓÚÑ]+/,'');return{nom:titCase(l).replace(/\bGnl\b/g,'GNL').replace(/\(Entera\)/,'(entera)'),dir:'Planta de GNL'}}
   const txt=sinEtq(a.texto).replace(/[ \t]*\n[ \t]*/g,'\n');
   const partes=txt.split(/\n|\t|\s+[-–]\s+|\s+\/\/?\s+|\s\/\s/).map(x=>x.replace(/^[\s\-–.,:]+|[\s\-–.,:]+$/g,'').trim()).filter(Boolean);
   const esTel=x=>/^(t(e?l[eé]?f?|lf)\.?\s*:?\s*)?(\+?34)?\s*[6789](?:[\s.]*\d){8}\b/i.test(x);
@@ -636,7 +638,9 @@ const sinTilde=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').
 /* Municipio del aviso: se busca en el texto el pueblo de la provincia que salga más al final («AB» = Albacete) */
 const PUEBLOS=["Albacete", "Abengibre", "Alatoz", "Albatana", "Alborea", "Alcadozo", "Alcalá del Júcar", "Alcaraz", "Almansa", "Alpera", "Ayna", "Balazote", "Balsa de Ves", "El Ballestero", "Barrax", "Bienservida", "Bogarra", "Bonete", "El Bonillo", "Carcelén", "Casas de Juan Núñez", "Casas de Lázaro", "Casas de Ves", "Casas-Ibáñez", "Caudete", "Cenizate", "Chinchilla de Monte-Aragón", "Corral-Rubio", "Cotillas", "Elche de la Sierra", "Férez", "Fuensanta", "Fuente-Álamo", "Fuentealbilla", "La Gineta", "Golosalvo", "Hellín", "La Herrera", "Higueruela", "Hoya-Gonzalo", "Jorquera", "Letur", "Lezuza", "Liétor", "Madrigueras", "Mahora", "Masegoso", "Minaya", "Molinicos", "Montalvos", "Montealegre del Castillo", "Motilleja", "Munera", "Navas de Jorquera", "Nerpio", "Ontur", "Ossa de Montiel", "Paterna del Madera", "Peñas de San Pedro", "Peñascosa", "Pétrola", "Povedilla", "Pozo Cañada", "Pozo-Lorente", "Pozohondo", "Pozuelo", "La Recueja", "Riópar", "Robledo", "La Roda", "Salobre", "San Pedro", "Socovos", "Tarazona de la Mancha", "Tobarra", "Valdeganga", "Vianos", "Villa de Ves", "Villalgordo del Júcar", "Villamalea", "Villapalacios", "Villarrobledo", "Villatoya", "Villavaliente", "Villaverde de Guadalimar", "Viveros", "Yeste"];
 const PUE_N=PUEBLOS.flatMap(p=>[[p,sinTilde(p).replace(/[^a-z0-9ñ]+/g,' ').trim()],[p,sinTilde(p).replace(/-/g,'').replace(/[^a-z0-9ñ]+/g,' ').trim()]]); /* «Monte-Aragón» y «Montearagón» */
-const puebloLargo=a=>{const t=' '+sinTilde(sinEtq(a.texto)).replace(/[^a-z0-9ñ]+/g,' ').replace(/([a-zñ])\1{2,}/g,'$1$1')+' '; /* «VILLARRROBLEDO»: letra de más */let best='',pos=-1;
+/* en las descargas el pueblo es el de la 1ª línea (la planta o el depósito) o el de «Dirección:», no el del asunto del correo */
+const textoPue=a=>{const x=sinEtq(a.texto||'');if(!descarga(a))return x;const l=x.split('\n');return [l[0]].concat(l.filter(y=>/^\s*direcci[oó]n\s*:/i.test(y))).join('\n')};
+const puebloLargo=a=>{const t=' '+sinTilde(textoPue(a)).replace(/[^a-z0-9ñ]+/g,' ').replace(/([a-zñ])\1{2,}/g,'$1$1')+' '; /* «VILLARRROBLEDO»: letra de más */let best='',pos=-1;
   if(!/\d/.test(t)&&t.trim().split(' ').length<=4&&!/\n/.test(sinEtq(a.texto).trim()))return''; /* «Luis Munera» es un nombre, no el pueblo */
   for(const [p,n] of PUE_N){const i=t.lastIndexOf(' '+n+' ');if(i>pos||(i===pos&&i>=0&&n.length>sinTilde(best).length)){pos=i;best=p}}
   const ab=t.lastIndexOf(' ab ');if(ab>pos)best='Albacete';
