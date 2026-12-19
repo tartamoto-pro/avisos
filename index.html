@@ -629,7 +629,8 @@ const desde=a=>(a.estado==='pendrep'||a.estado==='nohecho'||(a.fecha&&a.fecha<HO
 const espera=a=>{const t0=desde(a);if(!t0)return null;const ms=Math.max(0,Date.now()-t0),h=ms/36e5,d=h/24;
   const txt=h<1?'hace menos de 1 hora':h<24?`hace ${Math.floor(h)} hora${Math.floor(h)===1?'':'s'}`:`hace ${Math.floor(d)} día${Math.floor(d)===1?'':'s'}`;
   const L=esAveria(a)?[1,2,3,5]:[2,4,7,10];return{txt,niv:L.filter(x=>d>=x).length}};
-const porAsig=()=>st.avisos.filter(a=>(a.estado==='pend'||a.estado==='cola')&&(!a.tec||!a.fecha));
+const porAsig=()=>st.avisos.filter(a=>(a.estado==='pend'||a.estado==='cola')&&(!a.tec||!a.fecha||a.tec==='GNL - GLP'));  /* las descargas de la columna «GNL - GLP» también están por asignar */
+const descarga=a=>{const t=(a.tipo||'')+' '+sinEtq(a.texto||'');return /descarga\s*gnl/i.test(t)?'GNL':/descarga\s*glp/i.test(t)?'GLP':''};
 const pendRep=()=>st.avisos.filter(a=>a.estado==='pendrep');
 const sinTilde=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
 /* Municipio del aviso: se busca en el texto el pueblo de la provincia que salga más al final («AB» = Albacete) */
@@ -663,8 +664,10 @@ function renderGrid(){
     g.style.gridTemplateColumns='repeat(auto-fit,minmax(260px,1fr))';
     const nuevos=porAsig(),pr=pendRep(),nr=noRea().filter(a=>a.tec&&a.fecha);
     const resumenPue=l=>{const c={};l.forEach(a=>{const p=pueblo(a)||'¿?';c[p]=(c[p]||0)+1});const k=Object.keys(c).sort((x,y)=>c[y]-c[x]||x.localeCompare(y));return k.length?`<div class="pues">${k.map(p=>`<button type="button" data-pue="${esc(p)}" aria-pressed="${st.pue===p}">📍 ${esc(p)} <b>${c[p]}</b></button>`).join('')}${st.pue?'<button type="button" data-pue="" class="todos">✕ Ver todos</button>':''}</div>`:''};
-    const fPue=l=>st.pue?l.filter(a=>(pueblo(a)||'¿?')===st.pue):l;
-    const col=(tit,sub,color,l)=>`<div class="nrcol" style="border-top:4px solid ${color}"><h3 class="hd">${tit}<span>${l.length}</span></h3><div class="nrsub">${sub}</div>${resumenPue(l)}${fPue(l).sort((x,y)=>desde(y)-desde(x)).map(a=>{const e=espera(a),av=esAveria(a),x=a.fecha?parse(a.fecha):null;
+    const fPue=l=>(st.pue?l.filter(a=>(pueblo(a)||'¿?')===st.pue):l).filter(a=>!st.desc||descarga(a)===st.desc);
+    /* filtros de descargas, como los de los pueblos */
+    const resumenDesc=l=>{const n={GNL:l.filter(a=>descarga(a)==='GNL').length,GLP:l.filter(a=>descarga(a)==='GLP').length};return n.GNL||n.GLP||st.desc?`<div class="pues">${['GNL','GLP'].filter(k=>n[k]||st.desc===k).map(k=>`<button type="button" data-desc="${k}" aria-pressed="${st.desc===k}">⛽ Descargas ${k} <b>${n[k]}</b></button>`).join('')}${st.desc?'<button type="button" data-desc="" class="todos">✕ Todas</button>':''}</div>`:''};
+    const col=(tit,sub,color,l)=>`<div class="nrcol" style="border-top:4px solid ${color}"><h3 class="hd">${tit}<span>${l.length}</span></h3><div class="nrsub">${sub}</div>${resumenDesc(l)}${resumenPue(l)}${fPue(l).sort((x,y)=>desde(y)-desde(x)).map(a=>{const e=espera(a),av=esAveria(a),x=a.fecha?parse(a.fecha):null;
       const vuelta=a.estado!=='pend'||!!(a.tec&&a.fecha),info=[x?(a.estado==='pend'&&!a.tec?'':'visita ')+DN[x.getDay()]+' '+x.getDate()+'/'+(x.getMonth()+1):'sin día',a.tec?esc(a.tec):'sin técnico',!vuelta&&a.por?esc(a.por):''].filter(Boolean).join(' · ');
       return`<div class="nrf esp${e?e.niv:0}">${av?'<span class="urg">🔧 Avería</span> ':''}${pueblo(a)?`<span class="pue">📍 ${esc(pueblo(a))}</span> `:''}${e?'⏱ '+e.txt.replace(/^hace menos de 1 hora$/,'<1 h').replace(/^hace (\d+) horas?$/,'$1 h').replace(/^hace (\d+) días?$/,'$1 d')+' · ':''}${info}</div><div class="espc esp${e?e.niv:0}">`+card(a)+'</div>'}).join('')||'<p class="nrsub">Ninguno.</p>'}</div>`;
     h=col('📞 Nuevos','Entrados por teléfono, sin técnico o sin día','#0b3d6e',nuevos)+col('⏳ Pendientes de volver','Falta una pieza o terminar algo','#d98a00',pr)+col('✗ No realizados','No estaban, no dio tiempo o se pasó el día sin marcar','#c62828',nr);
@@ -790,6 +793,7 @@ $('dlg').addEventListener('close',()=>{const b=$('fdel');delete b.dataset.seguro
 $('nuevo').onclick=()=>abrir(null);
 $('grid').onclick=e=>{
   const bp=e.target.closest('[data-pue]');if(bp){const p=bp.dataset.pue;st.pue=st.pue===p?'':p;renderGrid();return}
+  const bd=e.target.closest('[data-desc]');if(bd){const k=bd.dataset.desc;st.desc=st.desc===k?'':k;renderGrid();return}
   if(st.colocar){const c=e.target.closest('.drop');if(!c||c.dataset.t===undefined||!c.dataset.f)return;
     const a=st.avisos.find(x=>x.id===st.colocar.id);st.colocar=null;if(!a)return all();
     const prev={tec:a.tec,fecha:a.fecha};a.tec=c.dataset.t;a.fecha=c.dataset.f;a.hora=c.dataset.h?hueco(a.tec,a.fecha,c.dataset.h,a.id):'';
