@@ -29,6 +29,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .hd{font-family:'Barlow Condensed',Barlow,sans-serif}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .icodep{height:1.25em;width:auto;vertical-align:-.28em;margin-right:2px}
+.rtab{width:100%;border-collapse:collapse;margin-top:8px;font-size:.95rem}.rtab th{font-size:.78rem;color:var(--muted,#667);font-weight:600;text-align:center;padding:4px}.rtab td{padding:7px 4px;border-top:1px solid #e3e7ee;text-align:center}.rtab td:first-child{text-align:left;font-weight:600}.rtab td i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.rtab .tot td{border-top:2px solid #b8c0cc}#rAnyo,#rMes{font:inherit;padding:6px 10px;border-radius:10px;border:1px solid #cdd3dd}
 </style>
 </head>
 <body>
@@ -489,7 +490,7 @@ const save=()=>{
   if(REMOTO)subir();
 };
 // ---- Compartir los avisos con la hoja de Google ----
-const CAMPOS=['id','fecha','hora','tec','emp','tipo','texto','estado','motivo','por'];
+const CAMPOS=['id','fecha','hora','tec','emp','tipo','texto','estado','motivo','por','antes'];  /* antes: cómo había quedado el aviso al cerrarlo (realizado, no hecho…) */
 /* Etiquetas de color (se marcan al meter o editar el aviso) */
 /* Se guardan al principio del texto del aviso («🔴📞 Pedro Gómez…»): así la hoja no necesita otra columna */
 const ETIQ=[['urg','🔴','Urgente'],['llamar','📞','Avisar antes'],['pieza','🔧','Pieza pedida'],['mayor','👵','Persona mayor'],['cobrar','💶','Cobrar']];
@@ -514,7 +515,7 @@ const hayCambios=()=>{const d=diffs();return d.g.length+d.b.length>0};
 const ocupado=()=>document.getElementById('dlg').open||st.noId!=null||(typeof arr!=='undefined'&&arr!=null);
 function cargarServidor(lista){
   const fl=new Map(st.avisos.filter(a=>a.flash).map(a=>[a.id,a.flash]));
-  st.avisos=lista.map(a=>{const l=limpio(a);l.coment=a.coment||'';if(fl.has(l.id))l.flash=fl.get(l.id);return l});
+  st.avisos=lista.map(a=>{const l=limpio(a);l.coment=a.coment||'';l.creado=a.creado||'';if(fl.has(l.id))l.flash=fl.get(l.id);return l});
   base=new Map(st.avisos.map(a=>[a.id,JSON.stringify(limpio(a))]));cargado=true;
 }
 /* Depósitos de Redexis (pestaña «Depositos» de la hoja): por código de instalación → calle, pueblo y nº de depósito */
@@ -627,7 +628,7 @@ function hueco(tec,fecha,h,sin){
   return enAlmuerzo(H+':00')?ALM[1]:H+':00';
 }
 // Avisos que el técnico marcó «No hecho» o que se quedaron sin marcar en días pasados
-const LISTAS=['porasig','norea','pendrep','archivo','buscar'];
+const LISTAS=['porasig','norea','pendrep','archivo','buscar','resumen'];
 /* Por asignar: avisos que entran por teléfono y aún no tienen técnico o día */
 /* el id lleva la hora en que se metió el aviso */
 const entro=a=>{const d=new Date(Math.floor(a.id/1000));return a.id>1e15&&!isNaN(d)?` · entró el ${d.getDate()}/${d.getMonth()+1} a las ${d.getHours()}:${String(d.getMinutes()).padStart(2,'0')}`:''};
@@ -690,6 +691,27 @@ function renderGrid(){
       return`<div class="nrf esp${e?e.niv:0}">${av?'<span class="urg">🔧 Avería</span> ':''}${pueblo(a)?`<span class="pue">📍 ${esc(pueblo(a))}</span> `:''}${e?'⏱ '+e.txt.replace(/^hace menos de 1 hora$/,'<1 h').replace(/^hace (\d+) horas?$/,'$1 h').replace(/^hace (\d+) días?$/,'$1 d')+' · ':''}${info}</div><div class="espc esp${e?e.niv:0}">`+card(a)+'</div>'}).join('')||'<p class="nrsub">Ninguno.</p>'}</div>`;
     h=col('📞 Nuevos','Entrados por teléfono, sin técnico o sin día','#0b3d6e',nuevos)+col('⏳ Pendientes de volver','Falta una pieza o terminar algo','#d98a00',pr)+col('✗ No realizados','No estaban, no dio tiempo o se pasó el día sin marcar','#c62828',nr);
     g.style.minWidth='0';
+  }else if(st.vista==='resumen'){
+    /* 📊 Resumen: cuántos avisos ha hecho cada técnico y cuántos ha metido cada uno de la oficina */
+    const y=st.rAnyo||String(new Date().getFullYear()),m=st.rMes||'';
+    const enPeriodo=f=>!!f&&f.slice(0,4)===y&&(!m||f.slice(5,7)===m);
+    const quedo=a=>a.estado==='cerrado'?(a.antes||'ok'):a.estado;   /* los cerrados cuentan como quedaron */
+    const vis=st.avisos.filter(a=>a.tec&&enPeriodo(a.fecha));
+    const tecs=TECS.map(t=>t[0]).filter(t=>t!=='GNL - GLP'&&vis.some(a=>a.tec===t));
+    const filaT=t=>{const l=vis.filter(a=>a.tec===t),n=k=>l.filter(a=>quedo(a)===k).length;return{t,ok:n('ok'),pr:n('pendrep'),nh:n('nohecho'),pe:n('pend')}};
+    const rt=tecs.map(filaT).sort((a,b)=>b.ok-a.ok);
+    const met=st.avisos.filter(a=>enPeriodo((a.creado||'').slice(0,10)||a.fecha));
+    const quien={};met.forEach(a=>{const q=a.por||'¿?';quien[q]=(quien[q]||0)+1});
+    const rq=Object.keys(quien).sort((a,b)=>quien[b]-quien[a]);
+    const MESES=['','enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
+    const anyos=[...new Set(st.avisos.map(a=>(a.fecha||'').slice(0,4)).filter(Boolean).concat([String(new Date().getFullYear())]))].sort();
+    $('semana').textContent='Resumen · '+(m?MESES[+m]+' de ':'')+y;
+    g.style.gridTemplateColumns='repeat(auto-fit,minmax(320px,1fr))';
+    const tot=k=>rt.reduce((s,r)=>s+r[k],0);
+    h=`<div class="nrcol" style="grid-column:1/-1;border-top:4px solid #0b3d6e"><div class="pues"><select id="rAnyo">${anyos.map(a=>`<option ${a===y?'selected':''}>${a}</option>`).join('')}</select> <select id="rMes"><option value="">Todo el año</option>${MESES.slice(1).map((n,i)=>{const v=String(i+1).padStart(2,'0');return`<option value="${v}" ${v===m?'selected':''}>${n}</option>`}).join('')}</select></div></div>`+
+      `<div class="nrcol" style="border-top:4px solid #2a9d4b"><h3 class="hd">🔧 Avisos por técnico<span>${vis.length}</span></h3><div class="nrsub">Por el día de la visita. Los cerrados cuentan como quedaron.</div><table class="rtab"><tr><th></th><th>✓ Realizados</th><th>⏳ Pendientes</th><th>✗ No hechos</th><th>Sin marcar</th></tr>${rt.map(r=>`<tr><td><i style="background:${COL[r.t]}"></i>${esc(r.t)}</td><td><b>${r.ok}</b></td><td>${r.pr}</td><td>${r.nh}</td><td>${r.pe}</td></tr>`).join('')}<tr class="tot"><td>Total</td><td><b>${tot('ok')}</b></td><td>${tot('pr')}</td><td>${tot('nh')}</td><td>${tot('pe')}</td></tr></table></div>`+
+      `<div class="nrcol" style="border-top:4px solid #f26a1b"><h3 class="hd">📞 Avisos metidos<span>${met.length}</span></h3><div class="nrsub">Por el día en que se metieron en la página.</div><table class="rtab"><tr><th></th><th>Avisos</th></tr>${rq.map(q=>`<tr><td>${esc(q==='Redexis'?'Redexis (correos automáticos)':q)}</td><td><b>${quien[q]}</b></td></tr>`).join('')}</table></div>`;
+    g.style.minWidth='0';
   }else if(LISTAS.includes(st.vista)){
     const q=sinTilde(st.q||'');
     const l=(st.vista==='porasig'?porAsig().filter(a=>st.ver.includes(a.tec)||!a.fecha):st.vista==='norea'?noRea():st.vista==='pendrep'?pendRep():st.vista==='archivo'?st.avisos.filter(a=>a.estado==='cerrado'):st.avisos.filter(a=>sinTilde([a.texto,a.tec,a.emp,a.tipo,a.motivo,a.por].join(' ')).includes(q))).filter(a=>st.vista==='porasig'||st.ver.includes(a.tec));
@@ -738,7 +760,7 @@ function renderGrid(){
   $('resumen').textContent=`${pl(vis.length,'aviso','avisos')} esta semana · ${pl(ok,'realizado','realizados')} por cerrar · ${pl(nh,'no hecho','no hechos')} para volver a citar · ${pl(np,'pendiente','pendientes')} de volver · ${pl(ce,'cerrado','cerrados')} en el archivo. ${ayuda}`;
 }
 function renderLeg(){
-  $('leg').innerHTML=TECS.map(([t,c])=>`<button style="--c:${c}" data-t="${t}" aria-pressed="${st.ver.includes(t)}"><i></i>${t}</button>`).join('')+`<button style="--c:#f26a1b" data-t="" aria-pressed="${st.ver.includes('')}"><i></i>Sin asignar</button>`+`<button class="asb" data-as="1" aria-pressed="${st.vista==='porasig'}">📥 Por asignar${(n=>n?' <b>'+n+'</b>':'')(porAsig().length+pendRep().length+noRea().filter(a=>a.tec&&a.fecha).length)}</button>`+`<button class="nrb" data-nr="1" aria-pressed="${st.vista==='norea'}">No realizados${noRea().length?' <b>'+noRea().length+'</b>':''}</button>` +`<button class="prb" data-pr="1" aria-pressed="${st.vista==='pendrep'}">Pendientes${pendRep().length?' <b>'+pendRep().length+'</b>':''}</button>`+`<button class="arb" data-ar="1" aria-pressed="${st.vista==='archivo'}">Archivo</button>`;
+  $('leg').innerHTML=TECS.map(([t,c])=>`<button style="--c:${c}" data-t="${t}" aria-pressed="${st.ver.includes(t)}"><i></i>${t}</button>`).join('')+`<button style="--c:#f26a1b" data-t="" aria-pressed="${st.ver.includes('')}"><i></i>Sin asignar</button>`+`<button class="asb" data-as="1" aria-pressed="${st.vista==='porasig'}">📥 Por asignar${(n=>n?' <b>'+n+'</b>':'')(porAsig().length+pendRep().length+noRea().filter(a=>a.tec&&a.fecha).length)}</button>`+`<button class="nrb" data-nr="1" aria-pressed="${st.vista==='norea'}">No realizados${noRea().length?' <b>'+noRea().length+'</b>':''}</button>` +`<button class="prb" data-pr="1" aria-pressed="${st.vista==='pendrep'}">Pendientes${pendRep().length?' <b>'+pendRep().length+'</b>':''}</button>`+`<button class="arb" data-ar="1" aria-pressed="${st.vista==='archivo'}">Archivo</button>`+`<button class="arb" data-rs="1" aria-pressed="${st.vista==='resumen'}">📊 Resumen</button>`;
   $('nav').style.visibility=LISTAS.includes(st.vista)?'hidden':'';$('imp').style.display=st.vista==='dia'?'':'none';
   document.querySelectorAll('.seg button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.v===st.vista));
 }
@@ -805,12 +827,13 @@ $('fcan').onclick=()=>$('dlg').close();
 $('fetq').onclick=e=>{const b=e.target.closest('[data-q]');if(b){const k=b.dataset.q;fEtq=fEtq.includes(k)?fEtq.filter(x=>x!==k):[...fEtq,k];chipsEtq()}};
 $('fcomb').onclick=comentar;
 $('fcomt').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();comentar()}});
-$('fcer').onclick=()=>{const a=st.avisos.find(x=>x.id===editId);a.estado=a.estado==='cerrado'?'ok':'cerrado';$('dlg').close();all()};
+$('fcer').onclick=()=>{const a=st.avisos.find(x=>x.id===editId);if(a.estado==='cerrado'){a.estado=a.antes||'ok'}else{a.antes=a.estado;a.estado='cerrado'}$('dlg').close();all()};
 $('fdel').onclick=()=>{const b=$('fdel');if(!b.dataset.seguro){b.dataset.seguro='1';b.textContent='¿Seguro? Pulsa otra vez';return}st.avisos=st.avisos.filter(a=>a.id!==editId);$('dlg').close();all()};
 $('dlg').addEventListener('close',()=>{const b=$('fdel');delete b.dataset.seguro;b.textContent='Borrar';if(REMOTO)subir()});
 $('nuevo').onclick=()=>abrir(null);
 $('grid').onclick=e=>{
   const bp=e.target.closest('[data-pue]');if(bp){const p=bp.dataset.pue;st.pue=st.pue===p?'':p;st.desc='';renderGrid();return}  /* un solo filtro a la vez */
+  if(e.target.id==='rAnyo'||e.target.id==='rMes')return;
   const bd=e.target.closest('[data-desc]');if(bd){const k=bd.dataset.desc;st.desc=st.desc===k?'':k;st.pue='';renderGrid();return}
   if(st.colocar){const c=e.target.closest('.drop');if(!c||c.dataset.t===undefined||!c.dataset.f)return;
     const a=st.avisos.find(x=>x.id===st.colocar.id);st.colocar=null;if(!a)return all();
@@ -876,7 +899,8 @@ $('fimp').addEventListener('submit',e=>{
   setTimeout(()=>{try{window.print()}catch(_){}},50);
 });
 const irA=v=>{if(st.vista===v)st.vista=st.vistaAnt||'dias';else{if(!LISTAS.includes(st.vista))st.vistaAnt=st.vista;st.vista=v}st.q='';$('busca').value='';all()};
-$('leg').onclick=e=>{if(e.target.closest('[data-as]'))return irA('porasig');if(e.target.closest('[data-nr]'))return irA('norea');if(e.target.closest('[data-ar]'))return irA('archivo');if(e.target.closest('[data-pr]'))return irA('pendrep');const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;st.ver=st.ver.includes(t)?st.ver.filter(x=>x!==t):[...st.ver,t];all()};
+document.addEventListener('change',e=>{if(e.target.id==='rAnyo'){st.rAnyo=e.target.value;renderGrid()}if(e.target.id==='rMes'){st.rMes=e.target.value;renderGrid()}});
+$('leg').onclick=e=>{if(e.target.closest('[data-rs]'))return irA('resumen');if(e.target.closest('[data-as]'))return irA('porasig');if(e.target.closest('[data-nr]'))return irA('norea');if(e.target.closest('[data-ar]'))return irA('archivo');if(e.target.closest('[data-pr]'))return irA('pendrep');const b=e.target.closest('[data-t]');if(!b)return;const t=b.dataset.t;st.ver=st.ver.includes(t)?st.ver.filter(x=>x!==t):[...st.ver,t];all()};
 $('ptec').onchange=e=>{st.ptec=e.target.value;all()};
 $('ptabs').onclick=e=>{const b=e.target.closest('[data-d]');if(b){st.pdia=b.dataset.d;all()}};
 $('plist').onclick=e=>{

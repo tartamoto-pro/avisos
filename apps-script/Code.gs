@@ -19,7 +19,7 @@
 var CLAVE = 'cambia-esta-clave';
 
 var HOJA = 'Avisos';
-var COLUMNAS = ['id', 'fecha', 'hora', 'tec', 'emp', 'tipo', 'texto', 'estado', 'motivo', 'por', 'creado', 'cambiado', 'cambiadoPor', 'coment'];
+var COLUMNAS = ['id', 'fecha', 'hora', 'tec', 'emp', 'tipo', 'texto', 'estado', 'motivo', 'por', 'creado', 'cambiado', 'cambiadoPor', 'coment', 'antes'];   // antes: cómo quedó el aviso antes de cerrarlo (para el resumen)
 
 function hoja_() {
   var libro = SpreadsheetApp.getActiveSpreadsheet();
