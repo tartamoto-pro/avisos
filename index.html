@@ -753,7 +753,7 @@ function renderGrid(){
     }
   }
   if(!LISTAS.includes(st.vista))g.style.minWidth='';
-  g.innerHTML=h;
+  g.innerHTML=h.replace(/⛽\uFE0F?/g,ICO_DEP);  /* el surtidor del texto de los correos se ve como el depósito */
   const col=st.colocar&&st.avisos.find(x=>x.id===st.colocar.id);if(st.colocar&&!col)st.colocar=null;
   $('colocar').hidden=!col;
   if(col){$('coltxt').textContent=`Colocando «${linea1(col.texto)}» para ${st.colocar.tec||'Sin asignar'}: pincha la hora en su columna (cambia de día con ‹ ›).`;
