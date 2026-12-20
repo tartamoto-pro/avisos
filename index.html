@@ -29,7 +29,7 @@ button:focus-visible,input:focus-visible,select:focus-visible,textarea:focus-vis
 .hd{font-family:'Barlow Condensed',Barlow,sans-serif}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
 .icodep{height:1.25em;width:auto;vertical-align:-.28em;margin-right:2px}
-.rtab{width:100%;border-collapse:collapse;margin-top:8px;font-size:.95rem}.rtab th{font-size:.78rem;color:var(--muted,#667);font-weight:600;text-align:center;padding:4px}.rtab td{padding:7px 4px;border-top:1px solid #e3e7ee;text-align:center}.rtab td:first-child{text-align:left;font-weight:600}.rtab td i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.rtab .tot td{border-top:2px solid #b8c0cc}#rAnyo,#rMes{font:inherit;padding:6px 10px;border-radius:10px;border:1px solid #cdd3dd}
+.rtab{width:100%;border-collapse:collapse;margin-top:8px;font-size:.95rem}.rtab th{font-size:.78rem;color:var(--muted,#667);font-weight:600;text-align:center;padding:4px}.rtab td{padding:7px 4px;border-top:1px solid #e3e7ee;text-align:center}.rtab td:first-child{text-align:left;font-weight:600;white-space:nowrap}.rtab td i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:6px}.rtab .tot td{border-top:2px solid #b8c0cc}#rAnyo,#rMes{font:inherit;padding:6px 10px;border-radius:10px;border:1px solid #cdd3dd}
 .rcajas{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:10px}.rcaja{border:1px solid #e3e7ee;border-radius:12px;padding:12px;text-align:center;background:#fff}.rcaja b{display:block;font-size:1.9rem;line-height:1.1}.rcaja span{font-size:.85rem;color:#667}
 </style>
 </head>
@@ -707,9 +707,16 @@ function renderGrid(){
     $('semana').textContent='Resumen · '+(m?MESES[+m]+' de ':'')+y;
     g.style.gridTemplateColumns='repeat(auto-fit,minmax(300px,1fr))';
     const caja=(t,c)=>`<div class="rcaja"><b>${c}</b><span>${t}</span></div>`;
+    /* tablas por semanas y por meses (totales, sin técnicos) */
+    const fila=(tit,l)=>{const k=x=>l.filter(a=>quedo(a)===x).length,dd=l.filter(a=>descarga(a)).length;return`<tr><td>${tit}</td><td><b>${k('ok')}</b></td><td>${k('pendrep')}</td><td>${k('nohecho')}</td><td>${k('pend')}</td><td>${dd}</td></tr>`};
+    const todosP=st.avisos.filter(a=>a.tec&&enPeriodo(a.fecha));
+    const semanas=[...new Set(todosP.map(a=>iso(lunes(parse(a.fecha)))))].sort().reverse();
+    const cab='<tr><th></th><th>✓ Realizados</th><th>⏳ Pend.</th><th>✗ No hechos</th><th>Sin marcar</th><th>Descargas</th></tr>';
+    let tabla=`<div class="nrcol" style="border-top:4px solid #8e5bb5"><h3 class="hd">📅 Por semanas<span>${semanas.length}</span></h3><table class="rtab">${cab}${semanas.map(l=>{const L=parse(l),D=add(L,6),tit=`${L.getDate()}/${L.getMonth()+1} – ${D.getDate()}/${D.getMonth()+1}`;return fila(tit,todosP.filter(a=>iso(lunes(parse(a.fecha)))===l))}).join('')||'<tr><td colspan="6">Sin avisos</td></tr>'}</table></div>`;
+    if(!m){const meses=[...new Set(todosP.map(a=>a.fecha.slice(5,7)))].sort();tabla+=`<div class="nrcol" style="border-top:4px solid #d98a00"><h3 class="hd">🗓 Por meses<span>${meses.length}</span></h3><table class="rtab">${cab}${meses.map(mm=>fila(MESES[+mm].replace(/^./,c=>c.toUpperCase()),todosP.filter(a=>a.fecha.slice(5,7)===mm))).join('')||'<tr><td colspan="6">Sin avisos</td></tr>'}${fila('Total '+y,todosP).replace('<tr>','<tr class="tot">')}</table></div>`}
     h=`<div class="nrcol" style="grid-column:1/-1;border-top:4px solid #0b3d6e"><div class="pues"><select id="rAnyo">${anyos.map(a=>`<option ${a===y?'selected':''}>${a}</option>`).join('')}</select> <select id="rMes"><option value="">Todo el año</option>${MESES.slice(1).map((nm,i)=>{const v=String(i+1).padStart(2,'0');return`<option value="${v}" ${v===m?'selected':''}>${nm}</option>`}).join('')}</select></div></div>`+
       `<div class="nrcol" style="border-top:4px solid #2a9d4b"><h3 class="hd">🔧 Avisos<span>${vis.length}</span></h3><div class="nrsub">De todos los técnicos, por el día de la visita.</div><div class="rcajas">${caja('Realizados',n('ok'))}${caja('Pendientes de volver',n('pendrep'))}${caja('No hechos',n('nohecho'))}${caja('Sin marcar',n('pend'))}</div></div>`+
-      `<div class="nrcol" style="border-top:4px solid #0e7490"><h3 class="hd"><i style="font-style:normal">${ICO_DEP} Descargas</i><span>${des.length}</span></h3><div class="nrsub">De los correos de Redexis y las que meta la oficina.</div><div class="rcajas">${caja('GNL',nd('GNL'))}${caja('GLP',nd('GLP'))}${caja('Hechas',des.filter(hecha).length)}${caja('Sin asignar',des.filter(sinAsig).length)}</div></div>`;
+      `<div class="nrcol" style="border-top:4px solid #0e7490"><h3 class="hd"><i style="font-style:normal">${ICO_DEP} Descargas</i><span>${des.length}</span></h3><div class="nrsub">De los correos de Redexis y las que meta la oficina.</div><div class="rcajas">${caja('GNL',nd('GNL'))}${caja('GLP',nd('GLP'))}${caja('Hechas',des.filter(hecha).length)}${caja('Sin asignar',des.filter(sinAsig).length)}</div></div>`+tabla;
     g.style.minWidth='0';
   }else if(LISTAS.includes(st.vista)){
     const q=sinTilde(st.q||'');
