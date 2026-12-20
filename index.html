@@ -697,9 +697,13 @@ function renderGrid(){
     const y=st.rAnyo||String(new Date().getFullYear()),m=st.rMes||'';
     const enPeriodo=f=>!!f&&f.slice(0,4)===y&&(!m||f.slice(5,7)===m);
     const quedo=a=>a.estado==='cerrado'?(a.antes||'ok'):a.estado;
-    const vis=st.avisos.filter(a=>a.tec&&a.tec!=='GNL - GLP'&&enPeriodo(a.fecha));
+    /* ver por empresa o por descargas: Redexis, Repsol y Butanhogar sin contar las descargas (esas van aparte) */
+    const RF=[['','Todo'],['Redexis','Redexis'],['Repsol','Repsol'],['Butanhogar','Butanhogar'],['GLP','⛽ Descargas GLP'],['GNL','⛽ Descargas GNL']];
+    const rf=RF.some(x=>x[0]===st.rFil)?st.rFil:'';
+    const pasaF=(a,k)=>!k?true:(k==='GNL'||k==='GLP')?descarga(a)===k:(!descarga(a)&&a.emp===k);
+    const vis=st.avisos.filter(a=>a.tec&&a.tec!=='GNL - GLP'&&enPeriodo(a.fecha)&&pasaF(a,rf));
     const n=k=>vis.filter(a=>quedo(a)===k).length;
-    const des=st.avisos.filter(a=>descarga(a)&&enPeriodo(a.fecha));
+    const des=st.avisos.filter(a=>descarga(a)&&enPeriodo(a.fecha)&&pasaF(a,rf));
     const nd=(k,f)=>des.filter(a=>descarga(a)===k&&(!f||f(a))).length;
     const hecha=a=>quedo(a)==='ok',sinAsig=a=>a.tec==='GNL - GLP'||!a.tec;
     const MESES=['','enero','febrero','marzo','abril','mayo','junio','julio','agosto','septiembre','octubre','noviembre','diciembre'];
@@ -709,14 +713,15 @@ function renderGrid(){
     const caja=(t,c)=>`<div class="rcaja"><b>${c}</b><span>${t}</span></div>`;
     /* tablas por semanas y por meses (totales, sin técnicos) */
     const fila=(tit,l)=>{const k=x=>l.filter(a=>quedo(a)===x).length,dd=l.filter(a=>descarga(a)).length;return`<tr><td>${tit}</td><td><b>${k('ok')}</b></td><td>${k('pendrep')}</td><td>${k('nohecho')}</td><td>${k('pend')}</td><td>${dd}</td></tr>`};
-    const todosP=st.avisos.filter(a=>a.tec&&enPeriodo(a.fecha));
+    const todosP=st.avisos.filter(a=>a.tec&&enPeriodo(a.fecha)&&pasaF(a,rf));
+    const nF=k=>(k==='GNL'||k==='GLP')?st.avisos.filter(a=>descarga(a)===k&&enPeriodo(a.fecha)).length:st.avisos.filter(a=>a.tec&&a.tec!=='GNL - GLP'&&enPeriodo(a.fecha)&&pasaF(a,k)).length;
     const semanas=[...new Set(todosP.map(a=>iso(lunes(parse(a.fecha)))))].sort().reverse();
     const cab='<tr><th></th><th>✓ Realizados</th><th>⏳ Pend.</th><th>✗ No hechos</th><th>Sin marcar</th><th>Descargas</th></tr>';
     let tabla=`<div class="nrcol" style="border-top:4px solid #8e5bb5"><h3 class="hd">📅 Por semanas<span>${semanas.length}</span></h3><table class="rtab">${cab}${semanas.map(l=>{const L=parse(l),D=add(L,6),tit=`${L.getDate()}/${L.getMonth()+1} – ${D.getDate()}/${D.getMonth()+1}`;return fila(tit,todosP.filter(a=>iso(lunes(parse(a.fecha)))===l))}).join('')||'<tr><td colspan="6">Sin avisos</td></tr>'}</table></div>`;
     if(!m){const meses=[...new Set(todosP.map(a=>a.fecha.slice(5,7)))].sort();tabla+=`<div class="nrcol" style="border-top:4px solid #d98a00"><h3 class="hd">🗓 Por meses<span>${meses.length}</span></h3><table class="rtab">${cab}${meses.map(mm=>fila(MESES[+mm].replace(/^./,c=>c.toUpperCase()),todosP.filter(a=>a.fecha.slice(5,7)===mm))).join('')||'<tr><td colspan="6">Sin avisos</td></tr>'}${fila('Total '+y,todosP).replace('<tr>','<tr class="tot">')}</table></div>`}
-    h=`<div class="nrcol" style="grid-column:1/-1;border-top:4px solid #0b3d6e"><div class="pues"><select id="rAnyo">${anyos.map(a=>`<option ${a===y?'selected':''}>${a}</option>`).join('')}</select> <select id="rMes"><option value="">Todo el año</option>${MESES.slice(1).map((nm,i)=>{const v=String(i+1).padStart(2,'0');return`<option value="${v}" ${v===m?'selected':''}>${nm}</option>`}).join('')}</select></div></div>`+
-      `<div class="nrcol" style="border-top:4px solid #2a9d4b"><h3 class="hd">🔧 Avisos<span>${vis.length}</span></h3><div class="nrsub">De todos los técnicos, por el día de la visita.</div><div class="rcajas">${caja('Realizados',n('ok'))}${caja('Pendientes de volver',n('pendrep'))}${caja('No hechos',n('nohecho'))}${caja('Sin marcar',n('pend'))}</div></div>`+
-      `<div class="nrcol" style="border-top:4px solid #0e7490"><h3 class="hd"><i style="font-style:normal">${ICO_DEP} Descargas</i><span>${des.length}</span></h3><div class="nrsub">De los correos de Redexis y las que meta la oficina.</div><div class="rcajas">${caja('GNL',nd('GNL'))}${caja('GLP',nd('GLP'))}${caja('Hechas',des.filter(hecha).length)}${caja('Sin asignar',des.filter(sinAsig).length)}</div></div>`+tabla;
+    h=`<div class="nrcol" style="grid-column:1/-1;border-top:4px solid #0b3d6e"><div class="pues"><select id="rAnyo">${anyos.map(a=>`<option ${a===y?'selected':''}>${a}</option>`).join('')}</select> <select id="rMes"><option value="">Todo el año</option>${MESES.slice(1).map((nm,i)=>{const v=String(i+1).padStart(2,'0');return`<option value="${v}" ${v===m?'selected':''}>${nm}</option>`}).join('')}</select></div><div class="pues">${RF.map(([k,t])=>`<button type="button" data-rfil="${k}" aria-pressed="${rf===k}">${esc(t)} <b>${nF(k)}</b></button>`).join('')}</div></div>`+
+      (rf==='GNL'||rf==='GLP'?'':`<div class="nrcol" style="border-top:4px solid #2a9d4b"><h3 class="hd">🔧 Avisos${rf?' · '+esc(rf):''}<span>${vis.length}</span></h3><div class="nrsub">De todos los técnicos, por el día de la visita.</div><div class="rcajas">${caja('Realizados',n('ok'))}${caja('Pendientes de volver',n('pendrep'))}${caja('No hechos',n('nohecho'))}${caja('Sin marcar',n('pend'))}</div></div>`)+
+      (rf&&rf!=='GNL'&&rf!=='GLP'?'':`<div class="nrcol" style="border-top:4px solid #0e7490"><h3 class="hd"><i style="font-style:normal">${ICO_DEP} Descargas</i><span>${des.length}</span></h3><div class="nrsub">De los correos de Redexis y las que meta la oficina.</div><div class="rcajas">${caja('GNL',nd('GNL'))}${caja('GLP',nd('GLP'))}${caja('Hechas',des.filter(hecha).length)}${caja('Sin asignar',des.filter(sinAsig).length)}</div></div>`)+tabla;
     g.style.minWidth='0';
   }else if(LISTAS.includes(st.vista)){
     const q=sinTilde(st.q||'');
@@ -840,6 +845,7 @@ $('nuevo').onclick=()=>abrir(null);
 $('grid').onclick=e=>{
   const bp=e.target.closest('[data-pue]');if(bp){const p=bp.dataset.pue;st.pue=st.pue===p?'':p;st.desc='';renderGrid();return}  /* un solo filtro a la vez */
   if(e.target.id==='rAnyo'||e.target.id==='rMes')return;
+  const brf=e.target.closest('[data-rfil]');if(brf){st.rFil=brf.dataset.rfil;renderGrid();return}  /* 📊 resumen: por empresa o por descargas */
   const bd=e.target.closest('[data-desc]');if(bd){const k=bd.dataset.desc;st.desc=st.desc===k?'':k;st.pue='';renderGrid();return}
   if(st.colocar){const c=e.target.closest('.drop');if(!c||c.dataset.t===undefined||!c.dataset.f)return;
     const a=st.avisos.find(x=>x.id===st.colocar.id);st.colocar=null;if(!a)return all();
