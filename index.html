@@ -669,6 +669,8 @@ const pueblo=a=>{const p=puebloLargo(a);return PUE_CORTO[p]||p};
 function reCitar(a,prev){
   if(a.estado==='pendrep'){const d=parse(prev.fecha);a.texto+=`\n— Visita ${d.getDate()}/${d.getMonth()+1} ${prev.tec||''}: pendiente (${a.motivo||''})`;a.estado='pend';a.motivo=''}
   else if(a.estado==='nohecho'){a.estado='pend';a.motivo=''}
+  /* ya hecho y el cliente vuelve a llamar: al darle otro día o técnico se vuelve a abrir, y queda apuntada la visita hecha */
+  else if((a.estado==='ok'||a.estado==='cerrado')&&prev.fecha&&(prev.fecha!==a.fecha||prev.tec!==a.tec)){const d=parse(prev.fecha);a.texto+=`\n— Visita ${d.getDate()}/${d.getMonth()+1} ${prev.tec||''}: realizada`;a.estado='pend';a.motivo=''}
 }
 const noRea=()=>st.avisos.filter(a=>a.estado==='nohecho'||(a.estado==='pend'&&a.fecha&&a.fecha<HOY));
 const enHora=(a,H)=>{if(!a.hora)return false;const k=+a.hora.slice(0,2);return k===H||(H===8&&k<8)||(H===19&&k>19)};
@@ -825,7 +827,8 @@ $('frm').addEventListener('submit',e=>{
   }
   if(editId===-1){}
   else if(editId){const a=st.avisos.find(x=>x.id===editId);const cambia=a.fecha!==o.fecha||a.tec!==o.tec||a.hora!==o.hora;if(a.estado==='nohecho'&&cambia){o.estado='pend';o.motivo=''}
-  if(a.estado==='pendrep'&&cambia&&a.fecha){const d=parse(a.fecha);o.texto=o.texto+`\n— Visita ${d.getDate()}/${d.getMonth()+1} ${a.tec||''}: pendiente (${a.motivo||''})`;o.estado='pend';o.motivo=''}Object.assign(a,o)}
+  if(a.estado==='pendrep'&&cambia&&a.fecha){const d=parse(a.fecha);o.texto=o.texto+`\n— Visita ${d.getDate()}/${d.getMonth()+1} ${a.tec||''}: pendiente (${a.motivo||''})`;o.estado='pend';o.motivo=''}
+  if((a.estado==='ok'||a.estado==='cerrado')&&(a.fecha!==o.fecha||a.tec!==o.tec)&&a.fecha){const d=parse(a.fecha);o.texto=o.texto+`\n— Visita ${d.getDate()}/${d.getMonth()+1} ${a.tec||''}: realizada`;o.estado='pend';o.motivo=''}Object.assign(a,o)}
   else st.avisos.push({...o,id:Date.now()*1000+Math.floor(Math.random()*1000),estado:'pend',por:$('who').value});
   if(o.fecha){const l=lunes(parse(o.fecha)),l0=lunes(ref);st.sem=Math.round((l-l0)/6048e5)}
   if(!st.ver.includes(o.tec))st.ver.push(o.tec);
