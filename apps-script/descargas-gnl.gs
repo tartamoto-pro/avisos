@@ -257,6 +257,7 @@ function probar() {
     if (!plan.plantas.length && !plan.anulada) Logger.log('   no es de nuestras plantas');
   });
   avisosGlp_().forEach(function (a) { if (a.fecha < hoy_()) return; Logger.log('━━ GLP ' + a.fecha + '\n' + a.texto.replace(/^/gm, '      ')); });
+  avisosGlpUrgencia_().forEach(function (a) { Logger.log('━━ GLP URGENCIA (sin día) · correo del ' + a.recibido + '\n' + a.texto.replace(/^/gm, '      ')); });
 }
 
 // ---------- Descargas de GLP: vienen en un archivo .csv adjunto, una fila por depósito ----------
