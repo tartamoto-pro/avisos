@@ -292,9 +292,21 @@ function filasGlp_(csv) {
       dirTxt = trozos.slice(0, iCp >= 0 ? iCp : iPue).join(', ');
       if (!mun && trozos[iPue]) mun = municipio_(trozos[iPue]);
     }
+    // «COMUNID PROP YESAR/DR FLEMING/…»: eso es el NOMBRE de la comunidad (Yesar / Dr Fleming), no la calle;
+    // la dirección son esas calles (la comunidad hace esquina): «YESAR esquina DR FLEMING»
+    var comunidad = '';
+    var pre = dirTxt.split(/\s*,\s*/);
+    if (/^(comunid(ad)?|com\.?)\s*(de\s*)?prop(ietarios)?\.?\s+/i.test(pre[0] || '')) {
+      pre[0] = pre[0].replace(/^(comunid(ad)?|com\.?)\s*(de\s*)?prop(ietarios)?\.?\s+/i, '');
+      pre = pre.filter(Boolean);
+      comunidad = 'Comunidad de propietarios ' + pre.join(' / ');
+      dirTxt = (/^(cl|c\/|calle|av|avda|avenida|pz|plaza|pza|camino|cm|ctra|carretera|ps|paseo|tr|travesia)\b/i.test(pre[0] || '') ? '' : 'CALLE ') + pre.join(' esquina ');
+    }
     var lim = String((iLim >= 0 && c[iLim]) || '').match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
     var dep = String((iDep >= 0 && c[iDep]) || '') || ((l.match(/\bG[A-Z0-9]{5,8}\b/) || [])[0] || '');
-    return { codigo: c[iCod] || '', nivel: c[iNiv] || '', fecha: f ? f[3] + '-' + ('0' + f[2]).slice(-2) + '-' + ('0' + f[1]).slice(-2) : '', obs: c[iObs] || '', pedido: c[iPed] || '', acl: c[iAcl] || '', municipio: mun, nombre: (c[iNom] || '').replace(/^dep\.?\s+/i, ''),
+    var nomCsv = (c[iNom] || '').replace(/^dep\.?\s+/i, '');
+    return { codigo: c[iCod] || '', nivel: c[iNiv] || '', fecha: f ? f[3] + '-' + ('0' + f[2]).slice(-2) + '-' + ('0' + f[1]).slice(-2) : '', obs: c[iObs] || '', pedido: c[iPed] || '', acl: c[iAcl] || '', municipio: mun,
+      nombre: comunidad && (!nomCsv || /^redexis\b/i.test(nomCsv)) ? comunidad.toUpperCase() : nomCsv,   // «Redexis GLP S.L.» no dice nada: mejor el nombre de la comunidad
       direccion: dirTxt, cp: cp, deposito: dep, limite: lim ? lim[1] + '/' + lim[2] : '', kilos: iKg >= 0 ? String(c[iKg] || '').replace(/,0+$/, '').trim() : '', ayuda: iAyu >= 0 ? String(c[iAyu] || '') : '',
       extra: extra.filter(function (x) { return x.indexOf(dep) < 0 || !dep; }) };
   }).filter(function (r) { return r.codigo && r.fecha; });
