@@ -283,7 +283,15 @@ function filasGlp_(csv) {
     // «CL PRINCIPE DE ASTURIAS 45/02500/TOBARRA/Albacete» → calle, código postal, pueblo
     var dirTxt = String((iDir >= 0 && c[iDir]) || ''), mun = municipio_(iMun >= 0 ? c[iMun] : ''), cp = '';
     var trozos = dirTxt.split('/').map(function (x) { return x.trim(); }).filter(Boolean);
-    if (trozos.length >= 3) { dirTxt = trozos[0]; cp = /^\d{5}$/.test(trozos[1]) ? trozos[1] : ''; if (!mun) mun = municipio_(trozos[cp ? 2 : 1]); }
+    // también «COMUNID PROP YESAR/DR FLEMING/02200/CASAS-IBAÑEZ/Albacete»: el pueblo va DESPUÉS del código postal,
+    // y todo lo de antes es la dirección (antes se cogía «DR FLEMING» como pueblo)
+    if (trozos.length >= 3) {
+      var iCp = -1; trozos.forEach(function (x, i) { if (iCp < 0 && /^\d{5}$/.test(x)) iCp = i; });
+      var iPue = iCp >= 0 ? iCp + 1 : (/^(albacete|cuenca|valencia|murcia|toledo|ciudad real)$/i.test(trozos[trozos.length - 1]) ? trozos.length - 2 : trozos.length - 1);
+      cp = iCp >= 0 ? trozos[iCp] : '';
+      dirTxt = trozos.slice(0, iCp >= 0 ? iCp : iPue).join(', ');
+      if (!mun && trozos[iPue]) mun = municipio_(trozos[iPue]);
+    }
     var lim = String((iLim >= 0 && c[iLim]) || '').match(/(\d{1,2})[.\/-](\d{1,2})[.\/-](\d{4})/);
     var dep = String((iDep >= 0 && c[iDep]) || '') || ((l.match(/\bG[A-Z0-9]{5,8}\b/) || [])[0] || '');
     return { codigo: c[iCod] || '', nivel: c[iNiv] || '', fecha: f ? f[3] + '-' + ('0' + f[2]).slice(-2) + '-' + ('0' + f[1]).slice(-2) : '', obs: c[iObs] || '', pedido: c[iPed] || '', acl: c[iAcl] || '', municipio: mun, nombre: (c[iNom] || '').replace(/^dep\.?\s+/i, ''),
