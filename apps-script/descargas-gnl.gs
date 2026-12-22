@@ -297,6 +297,7 @@ function avisosGlp_() {
     h.getMessages().forEach(function (m) {
       m.getAttachments().forEach(function (at) {
         if (!/\.csv$/i.test(at.getName()) || !/glp/i.test(at.getName() + ' ' + m.getSubject())) return;
+        if (URG_RE.test(m.getSubject())) return;                    // las de urgencia/emergencia van aparte (avisosGlpUrgencia_)
         var txt; try { txt = at.getDataAsString('windows-1252'); } catch (e) { txt = at.getDataAsString(); }
         filasGlp_(txt).forEach(function (r) {
           // mismo formato que escribe la oficina, así la app lo lee igual («50164366 RDX DEP NOMBRE - PUEBLO»)
@@ -321,6 +322,77 @@ function avisosGlp_() {
   });
   var vistos = {};
   return out.filter(function (a) { if (vistos[a.id]) return false; vistos[a.id] = 1; return true; });
+}
+
+// ---------- Descargas de GLP de URGENCIA / EMERGENCIA ----------
+// Asunto «Descarga GLP de urgencia(6500417118/50009762)» = (nº de pedido / nº de instalación).
+// A veces traen un .csv (en UTF-16, separado por comas) con una fila por depósito:
+//   MUNICIPIO, CODIGO DE DEPOSITO (70205401-A1), DESCRIPCION, DIRECCION, NUMERO DE PEDIDO, FECHA ULTIMA LECTURA, NIVEL ACTUAL, NIVEL DESEADO, TIPO, TELEFONO, ACLARACIONES
+// No traen día: se llama al contacto para concretarlo. Por eso entran SIN DÍA en «GNL - GLP» y la oficina les pone el día.
+// Un solo aviso por pedido, con todos sus depósitos (aunque lleguen dos correos, «urgencia» y «emergencia», del mismo pedido).
+var URG_RE = /descarga\s+glp\s+de\s+(urgencia|emergencia)/i;
+function textoCsv_(at) {
+  var b = at.getBytes(), nul = 0;
+  for (var i = 0; i < Math.min(b.length, 400); i++) if (b[i] === 0) nul++;
+  // UTF-16 «mal hecho» de Redexis: saltos de línea de 1 byte, filas vacías en ASCII y la Ñ en UTF-8 (C3 91).
+  // Quitando los bytes 0 queda UTF-8 normal.
+  if (nul > 20) {
+    var sin = []; for (var j = 0; j < b.length; j++) if (b[j] !== 0 && !(j < 2 && (b[j] === -1 || b[j] === -2))) sin.push(b[j]);
+    try { var u = Utilities.newBlob(sin).getDataAsString('UTF-8'); if (u.indexOf('\uFFFD') < 0) return u; return Utilities.newBlob(sin).getDataAsString('windows-1252'); } catch (e) {}
+  }
+  try { return at.getDataAsString('windows-1252'); } catch (e) { return at.getDataAsString(); }
+}
+function filasUrgencia_(csv) {
+  var lin = String(csv || '').split(/\r?\n/).map(function (l) { return l.replace(/\u0000/g, ''); }).filter(function (l) { return l.replace(/[\s,;]/g, ''); });
+  if (lin.length < 2) return [];
+  var sep = (lin[0].match(/;/g) || []).length > (lin[0].match(/,/g) || []).length ? ';' : ',';
+  var cab = lin[0].split(sep).map(function (c) { return sinTilde_(c).replace(/[^a-z]/g, ''); });
+  function col(re) { for (var i = 0; i < cab.length; i++) if (re.test(cab[i])) return i; return -1; }
+  var iMun = col(/^municip/), iDep = col(/^codigodedeposito|^codigo/), iDes = col(/^descripc/), iDir = col(/^direcc/), iPed = col(/pedido/),
+      iNiv = col(/^nivelactual/), iDes2 = col(/^niveldeseado/), iTip = col(/^tipo/), iTel = col(/telefono/), iAcl = col(/^aclarac/);
+  return lin.slice(1).map(function (l) {
+    var c = l.split(sep).map(function (x) { return x.trim(); });
+    var n = function (i) { return i >= 0 ? String(c[i] || '').replace(/\.0+$/, '').trim() : ''; };
+    return { municipio: municipio_(n(iMun)), deposito: n(iDep), desc: n(iDes).replace(/^dep\.?\s+/i, ''), direccion: n(iDir), pedido: n(iPed),
+      nivel: n(iNiv), deseado: n(iDes2), tipo: n(iTip), tel: n(iTel), acl: n(iAcl) };
+  }).filter(function (r) { return r.deposito; });
+}
+function tituloPal_(t) { return String(t || '').toLowerCase().replace(/(^|[\s\/(-])\S/g, function (x) { return x.toUpperCase(); }); }
+function avisosGlpUrgencia_() {
+  var q = '(from:' + REMITENTE + ' OR "' + REMITENTE + '" OR subject:"descarga glp") newer_than:' + DIAS + 'd';
+  var porPedido = {};
+  GmailApp.search(q, 0, 100).forEach(function (h) {
+    h.getMessages().forEach(function (m) {
+      var asunto = m.getSubject(); if (!URG_RE.test(asunto)) return;
+      var mm = asunto.match(/\(\s*(\d{6,})\s*\/\s*([A-Z0-9-]+)\s*\)/i);
+      var pedido = mm ? mm[1] : '', inst = mm ? mm[2] : '';
+      var filas = [];
+      m.getAttachments().forEach(function (at) { if (/\.csv$/i.test(at.getName())) filas = filas.concat(filasUrgencia_(textoCsv_(at))); });
+      if (!pedido && filas.length) pedido = filas[0].pedido;
+      if (!pedido) return;
+      var p = porPedido[pedido] || (porPedido[pedido] = { pedido: pedido, inst: inst, filas: [], fecha: m.getDate() });
+      if (!p.inst) p.inst = inst;
+      filas.forEach(function (f) { if (!p.filas.some(function (x) { return x.deposito === f.deposito; })) p.filas.push(f); });
+    });
+  });
+  return Object.keys(porPedido).map(function (k) {
+    var p = porPedido[k], f0 = p.filas[0] || {}, mun = tituloPal_(f0.municipio || '');
+    var lin = ['⛽ DESCARGA GLP DE URGENCIA' + (mun ? ' · ' + mun : '') + (p.inst ? ' · Instalación ' + p.inst : '')];
+    if (f0.desc) lin.push(tituloPal_(f0.desc));
+    // una fila por depósito, con tabuladores (la app las lee como lista de depósitos y las cuenta una a una)
+    p.filas.forEach(function (f) {
+      lin.push([f.municipio || '', tituloPal_(f.direccion || f.desc) + (f.tipo ? ' (' + f.tipo.toLowerCase() + ')' : '') + (f.nivel ? ' · nivel ' + f.nivel + ' %' + (f.deseado ? ' → ' + f.deseado + ' %' : '') : ''), f.deposito].join('\t'));
+    });
+    if (!p.filas.length) lin.push('Los depósitos vienen en el correo de Redexis (sin archivo adjunto).');
+    lin.push('Pedido Redexis: ' + p.pedido);
+    if (f0.tel) lin.push('Teléfono de contacto: ' + f0.tel.replace(/-/g, ' / '));
+    if (f0.acl) lin.push(f0.acl);
+    lin.push('Llamar lo antes posible (mejor el día anterior) al contacto para concretar la hora de descarga.');
+    lin.push('Antes de empezar y al acabar, llamar al Centro de Control de Redexis: 637441983');
+    var s = 'GLPU|' + p.pedido, hh = 0;
+    for (var i = 0; i < s.length; i++) hh = (hh * 31 + s.charCodeAt(i)) % 2147483647;
+    return { id: 8200000000000 + hh, recibido: Utilities.formatDate(p.fecha, 'Europe/Madrid', 'yyyy-MM-dd'), emp: 'Redexis', tipo: 'Descarga GLP', texto: lin.join('\n') };
+  });
 }
 
 /* Lo que hace cada 10 minutos */
@@ -379,6 +451,17 @@ function revisarDescargas() {
       if (ya.fecha !== a.fecha) comentarios.push({ id: a.id, texto: 'Redexis ha cambiado el día: ahora ' + a.fecha.split('-').reverse().join('/') + '.' });
     }
     props.setProperty(k, firma);
+  });
+  // GLP de urgencia: entran sin día (la oficina se lo pone tras llamar); si llega el archivo después, se completa el texto
+  avisosGlpUrgencia_().forEach(function (a) {
+    var k = 'glpu:' + a.id, antes = props.getProperty(k);
+    if (antes === a.texto) return;
+    if (!antes) { var d = new Date(); d.setDate(d.getDate() - 7); if (a.recibido < Utilities.formatDate(d, 'Europe/Madrid', 'yyyy-MM-dd')) { props.setProperty(k, a.texto); return; } }
+    if (!actuales) actuales = avisosActuales_();
+    var ya = actuales.filter(function (x) { return Number(x.id) === a.id; })[0];
+    if (!ya) guardar.push({ id: a.id, fecha: '', hora: '', tec: COLUMNA_GLP, emp: a.emp, tipo: a.tipo, texto: a.texto, estado: 'pend', motivo: '', por: 'Redexis' });
+    else guardar.push({ id: a.id, texto: a.texto });   // día, técnico y estado los pone la oficina: no se tocan
+    props.setProperty(k, a.texto);
   });
   if (guardar.length || borrar.length) api_({ clave: CLAVE, quien: 'Correo Redexis', guardar: guardar, borrar: borrar });
   comentarios.forEach(function (c) { api_({ clave: CLAVE, quien: 'Correo Redexis', comentar: c }); });

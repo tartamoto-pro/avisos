@@ -1,7 +1,7 @@
 /* Servicio para poder instalar la página como app.
    Siempre pide la página a internet (así los cambios llegan al momento);
    solo si no hay conexión abre la última copia guardada. Los avisos no se guardan aquí. */
-const CACHE = 'avisos-v7';
+const CACHE = 'avisos-v8';
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => Promise.all(['./', './manifest.webmanifest', './icon-192.png'].map(u => c.add(u).catch(() => null)))));
   self.skipWaiting();
