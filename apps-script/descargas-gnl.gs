@@ -283,7 +283,11 @@ function filasGlp_(csv) {
     extra = []; c.forEach(function (v, i) { if (v && conocidas.indexOf(i) < 0) extra.push((cabOrig[i] || '').trim() + ': ' + v); });
     // «CL PRINCIPE DE ASTURIAS 45/02500/TOBARRA/Albacete» → calle, código postal, pueblo
     var dirTxt = String((iDir >= 0 && c[iDir]) || ''), mun = municipio_(iMun >= 0 ? c[iMun] : ''), cp = '';
-    var trozos = dirTxt.split('/').map(function (x) { return x.trim(); }).filter(Boolean);
+    // «C/» (calle) también lleva barra: «C/ MIGUEL HERNANDEZ -CONSTITUCIONC/PABLO PICASSO/02320/BALAZOTE/Albacete»;
+    // se protege antes de partir por «/» para no romper la calle
+    dirTxt = dirTxt.replace(/([A-ZÑ])C\/(?=[A-ZÑ])/g, '$1 · C§ ').replace(/(^|[\s,·-])C\/\s*/g, '$1C§ ');
+    var trozos = dirTxt.split('/').map(function (x) { return x.replace(/C§/g, 'C/').replace(/\s+/g, ' ').trim(); }).filter(Boolean);
+    if (trozos.length && /^RD(?=[A-ZÑ]{3})/.test(trozos[0])) trozos[0] = trozos[0].replace(/^RD/, 'RONDA ');   // «RDSUR» = Ronda Sur
     // también «COMUNID PROP YESAR/DR FLEMING/02200/CASAS-IBAÑEZ/Albacete»: el pueblo va DESPUÉS del código postal,
     // y todo lo de antes es la dirección (antes se cogía «DR FLEMING» como pueblo)
     if (trozos.length >= 3) {
