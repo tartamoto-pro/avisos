@@ -827,8 +827,8 @@ function abrir(a,pre={}){
   f.texto.value=sinEtq(v.texto);f.tec.value=v.tec;f.fecha.value=v.fecha;f.hora.value=v.hora;
   fEmp=v.emp||'';fTipos=v.tipo?v.tipo.split(' + '):[];chips();
   fEtq=a?etiqs(a):[];chipsEtq();pintarComs(a);$('fcomt').value='';
-  fEst=a?a.estado:'pend';$('fmot').value=a&&a.motivo||'';/* el estado lo marca el técnico en su móvil; la oficina solo lo ve y cierra el aviso */
-  $('festw').style.display='none';chipsEst();$('fmotw').style.display='none';
+  fEst=a?a.estado:'pend';$('fmot').value=a&&a.motivo||'';/* el estado lo marca el técnico en su móvil, y también la oficina si el técnico no lo marca (cuenta para el técnico del aviso) */
+  $('festw').style.display=a&&a.estado!=='cerrado'?'':'none';chipsEst();if(!(a&&a.estado!=='cerrado'))$('fmotw').style.display='none';
   const E={cerrado:'Cerrado: está en el archivo.',pend:'',cola:'',ok:'✓ Realizado por el técnico. Revísalo y ciérralo para que pase al archivo.',pendrep:'⏳ Pendiente de volver: '+(a&&a.motivo||'')+'. Cuando se pueda, cámbiale el día o el técnico y guarda para volver a citarlo.',nohecho:'✗ No hecho: '+(a&&a.motivo||'')+'. Cámbiale el día o el técnico y guarda para volver a citarlo.'};
   $('fest').textContent=a?E[a.estado]||'':'';$('fest').style.color=a&&a.estado==='nohecho'?'#c62828':a&&a.estado==='pendrep'?'#9a5b00':'var(--ok)';
   $('fcer').style.display=a?'':'none';$('fcer').textContent=a&&a.estado==='cerrado'?'Sacar del archivo':'Cerrar aviso';
