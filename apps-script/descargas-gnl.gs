@@ -302,6 +302,8 @@ function filasGlp_(csv) {
     // «COMUNID PROP YESAR/DR FLEMING/…»: eso es el NOMBRE de la comunidad (Yesar / Dr Fleming), no la calle;
     // la dirección son esas calles (la comunidad hace esquina): «YESAR esquina DR FLEMING»
     var comunidad = '';
+    // «C.P. TURBULA-PIZARRO»: C.P. es comunidad de propietarios
+    if (/^C\.\s*P\.?\s+/i.test(dirTxt)) { dirTxt = dirTxt.replace(/^C\.\s*P\.?\s+/i, ''); comunidad = 'Comunidad de propietarios ' + dirTxt; }
     var pre = dirTxt.split(/\s*,\s*/);
     if (/^(comunid(ad)?|com\.?)\s*(de\s*)?prop(ietarios)?\.?\s+/i.test(pre[0] || '')) {
       pre[0] = pre[0].replace(/^(comunid(ad)?|com\.?)\s*(de\s*)?prop(ietarios)?\.?\s+/i, '');
