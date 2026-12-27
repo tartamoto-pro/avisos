@@ -686,7 +686,7 @@ function reCitar(a,prev){
   /* ya hecho y el cliente vuelve a llamar: al darle otro día o técnico se vuelve a abrir, y queda apuntada la visita hecha */
   else if((a.estado==='ok'||a.estado==='cerrado')&&prev.fecha&&(prev.fecha!==a.fecha||prev.tec!==a.tec)){const d=parse(prev.fecha);a.texto+=`\n— Visita ${d.getDate()}/${d.getMonth()+1} ${prev.tec||''}: realizada`;a.estado='pend';a.motivo=''}
 }
-const noRea=()=>st.avisos.filter(a=>a.estado==='nohecho'||(a.estado==='pend'&&a.fecha&&a.fecha<HOY));
+const noRea=()=>st.avisos.filter(a=>a.estado==='nohecho'||(a.estado==='pend'&&a.fecha&&a.fecha<HOY&&a.tec!=='GNL - GLP'));  /* las descargas sin asignar (columna «GNL - GLP») no son «no realizadas»: siguen por asignar */
 const enHora=(a,H)=>{if(!a.hora)return false;const k=+a.hora.slice(0,2);return k===H||(H===8&&k<8)||(H===19&&k>19)};
 const DL=['domingo','lunes','martes','miércoles','jueves','viernes','sábado'];
 function renderGrid(){
