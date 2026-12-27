@@ -257,6 +257,7 @@ function probar() {
     if (!plan.plantas.length && !plan.anulada) Logger.log('   no es de nuestras plantas');
   });
   avisosGlp_().forEach(function (a) { if (a.fecha < hoy_()) return; Logger.log('━━ GLP ' + a.fecha + '\n' + a.texto.replace(/^/gm, '      ')); });
+  anulacionesGlp_().forEach(function (an) { Logger.log('━━ GLP ANULADA · correo del ' + an.fecha + ' · pedido ' + (an.pedido || '¿?') + ' · depósito ' + an.deps.join(' - ')); });
   avisosGlpUrgencia_().forEach(function (a) { Logger.log('━━ GLP URGENCIA (sin día) · correo del ' + a.recibido + '\n' + a.texto.replace(/^/gm, '      ')); });
 }
 
@@ -425,6 +426,33 @@ function avisosGlpUrgencia_() {
 }
 
 /* Lo que hace cada 10 minutos */
+// ---------- Anulaciones de GLP ----------
+// «Mediante el presente correo ANULAMOS la solicitud de descarga de GLP realizada el día 20261224
+//  con el nº de pedido 6500418563 para el depósito 50095308 - 70208601»
+function anulacionesGlp_() {
+  var q = '(from:' + REMITENTE + ' OR "' + REMITENTE + '") newer_than:' + DIAS + 'd GLP (anulamos OR anulada OR anulado OR anulación OR anulacion OR anula OR anular OR anulando)', out = [], vistos = {};
+  GmailApp.search(q, 0, 100).forEach(function (h) {
+    h.getMessages().forEach(function (m) {
+      var t = (m.getPlainBody() || '').replace(/\s+/g, ' ');
+      if (!/anula/i.test(t) || !/descarga\s+(de\s+)?glp/i.test(t + ' ' + m.getSubject())) return;
+      var mp = t.match(/pedido\s*:?\s*(\d{8,12})/i);
+      var deps = (t.match(/\b(?:5\d{7}|7\d{7}|[A-Z]{1,4}\d{5,})\b/g) || []).filter(function (x) { return !mp || x !== mp[1]; });
+      if (!mp && !deps.length) return;
+      var k = (mp ? mp[1] : '') + '|' + deps.join(',');
+      if (vistos[k]) return; vistos[k] = 1;
+      out.push({ msg: m.getId(), pedido: mp ? mp[1] : '', deps: deps, fecha: Utilities.formatDate(m.getDate(), 'Europe/Madrid', 'yyyy-MM-dd') });
+    });
+  });
+  return out;
+}
+/* El aviso de GLP al que se refiere una anulación: por el nº de pedido; si el correo no lo trae, por el nº de depósito (solo si está pendiente) */
+function avisoAnulado_(an, actuales) {
+  return actuales.filter(function (x) {
+    if (!/descarga glp/i.test((x.tipo || '') + ' ' + (x.texto || ''))) return false;
+    if (an.pedido) return String(x.texto || '').indexOf(an.pedido) >= 0;
+    return x.estado === 'pend' && an.deps.some(function (d) { return new RegExp('\\b' + d + '\\b').test(x.texto || ''); });
+  });
+}
 function revisarDescargas() {
   var props = PropertiesService.getScriptProperties();
   // una sola vez: lo que estaba sin asignar en las columnas antiguas «GNL» o «GLP» pasa a «GNL - GLP»
@@ -469,9 +497,11 @@ function revisarDescargas() {
     props.setProperty(clave, JSON.stringify(ahora));
   });
   // GLP: se crean y, si Redexis cambia la fecha del mismo pedido, se actualizan (no se borran)
+  var anuladas = anulacionesGlp_();
   avisosGlp_().forEach(function (a) {
     var k = 'glp2:' + a.id, firma = a.fecha + '\n' + a.texto, antes = props.getProperty(k);
     if (antes === firma || (!antes && a.fecha < hoy_())) return;
+    if (!antes && anuladas.some(function (an) { return an.pedido && a.texto.indexOf(an.pedido) >= 0; })) { props.setProperty(k, firma); return; }   // llegó ya anulada: no se apunta
     if (!actuales) actuales = avisosActuales_();
     var ya = actuales.filter(function (x) { return Number(x.id) === a.id; })[0];
     if (!ya) guardar.push({ id: a.id, fecha: a.fecha, hora: '', tec: COLUMNA_GLP, emp: a.emp, tipo: a.tipo, texto: a.texto, estado: 'pend', motivo: '', por: 'Redexis' });
@@ -491,6 +521,23 @@ function revisarDescargas() {
     if (!ya) guardar.push({ id: a.id, fecha: '', hora: '', tec: COLUMNA_GLP, emp: a.emp, tipo: a.tipo, texto: a.texto, estado: 'pend', motivo: '', por: 'Redexis' });
     else guardar.push({ id: a.id, texto: a.texto });   // día, técnico y estado los pone la oficina: no se tocan
     props.setProperty(k, a.texto);
+  });
+  // GLP anuladas por Redexis: igual que las de GNL. Sin asignar → se borra; asignada a un técnico → «❌ ANULADA» y un comentario.
+  // Las ya realizadas no se tocan. Cada correo de anulación se mira una sola vez.
+  anuladas.forEach(function (an) {
+    var k = 'glpa:' + an.msg;
+    if (props.getProperty(k)) return;
+    if (!actuales) actuales = avisosActuales_();
+    avisoAnulado_(an, actuales).forEach(function (ya) {
+      if (ya.estado === 'ok' || ya.estado === 'cerrado') return;
+      if (guardar.some(function (g) { return Number(g.id) === Number(ya.id); })) guardar = guardar.filter(function (g) { return Number(g.id) !== Number(ya.id); });
+      if (!ya.tec || ya.tec === COLUMNA || ya.tec === COLUMNA_GLP || VIEJAS.indexOf(ya.tec) >= 0) borrar.push(Number(ya.id));
+      else {
+        if (!/^❌ ANULADA/.test(ya.texto)) guardar.push({ id: Number(ya.id), texto: '❌ ANULADA POR REDEXIS\n' + ya.texto });
+        comentarios.push({ id: Number(ya.id), texto: 'Redexis ha anulado esta descarga de GLP' + (an.pedido ? ' (pedido ' + an.pedido + ')' : '') + '.' });
+      }
+    });
+    props.setProperty(k, '1');
   });
   if (guardar.length || borrar.length) api_({ clave: CLAVE, quien: 'Correo Redexis', guardar: guardar, borrar: borrar });
   comentarios.forEach(function (c) { api_({ clave: CLAVE, quien: 'Correo Redexis', comentar: c }); });
