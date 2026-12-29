@@ -421,7 +421,7 @@ function cliDir(a){
   const ap=[...txt.matchAll(/([A-ZÁÉÍÓÚÑ]{2,}(?:\s+[A-ZÁÉÍÓÚÑ]{2,}){0,3}),\s*((?:M[ªa]\.?\s*)?[A-ZÁÉÍÓÚÑ]{2,}(?:\s+(?:DE\s+(?:LOS\s+|LAS\s+|LA\s+)?)?[A-ZÁÉÍÓÚÑ]{2,}){0,3})/g)].find(m=>!/CALDERA|LUZ|AVER|REVIS|ROJA|AGUA|PRESUP|URGENTE|AVISAR|LLAMAR|ERROR|RADIADOR|CALEFAC|FUNCIONA/.test(m[0])&&!VIA_RE.test(m[1]));
   if(ap)nom=ap[2].replace(/\s+\d.*$/,'')+' '+ap[1];
   else{const sl=txt.match(/\/\/\s*([^\-–\n\t\/]+)/);if(sl)nom=sl[1];}
-  /* «Lolo 663833962»: un nombre corto junto a su teléfono es el cliente */
+  /* «Pepe 6XXXXXXXX»: un nombre corto junto a su teléfono es el cliente */
   if(!nom){for(const x of partes){const r=x.replace(/(t(e?l[eé]?f?|lf)\.?\s*:?\s*)?(\+?34)?\s*[6789](?:[\s.]*\d){8}\b/gi,' ').replace(/\s+/g,' ').trim();if(r!==x&&/^[A-Za-zÁÉÍÓÚÑáéíóúñü.]+(?: [A-Za-zÁÉÍÓÚÑáéíóúñü.]+){0,3}$/.test(r)&&!NOM_NO.test(r)&&!PUE_N.some(([p,n])=>n===sinTilde(r).replace(/[^a-z0-9ñ]+/g,' ').trim())){nom=r;break}}}
   if(!nom){const c=partes.find(x=>!/\d/.test(x)&&!VIA_RE.test(x)&&x.split(/\s+/).length>=2&&x.split(/\s+/).length<=5&&!/aver|revis|presup|avisar|llamar|urgente|caldera|parte|repsol|redexis|bhh|tlf/i.test(x));if(c)nom=c;}
   dir=partes.find(x=>VIA_RE.test(x)&&/\d/.test(x))||'';
@@ -434,7 +434,7 @@ function cliDir(a){
   {const mp=sinEtq(a.texto).replace(/\s+/g,' ').trim().match(/^(\d{8,12})\s*\/\s*([A-Z]{2,5}-[A-Z]{2,5})\s*\/\s*(.+?)\s*\/\s*(\d{8})\s+(.+)$/i);
    if(mp){const dr=mp[5].split('/').map(x=>x.trim()).filter(Boolean),k=dr.findIndex(x=>/^\d{5}$/.test(x)),cal=k>=2?dr.slice(0,k-1).join(' '):'',dt=depBuscar(mp[4]);
      return{nom:titCase(mp[3].replace(/^dep\.?\s+/i,'Dep. ')),dir:titCase(((dt&&dt.calle)||cal)+' · Depósito '+((dt&&dt.deposito)||mp[4])).replace(/\b(g[a-z]?\d{5,7})\b/gi,m=>m.toUpperCase())}}}
-  /* depósito de Redexis: «50164366 RDX DEP PEDRO SALAMANCA ROMERO - LAS PEDROÑERAS» */
+  /* depósito de Redexis: «50164366 RDX DEP NOMBRE APELLIDO APELLIDO - LAS PEDROÑERAS» */
   {const md=sinEtq(a.texto).trim().match(/^(\d{6,10})\s+(?:rdx|redexis)\s+dep(?:[oó]sito)?\.?\s+([^\n]+?)(?:\s+[-–]\s+([^\n]+))?(?:\n|$)/i);if(md){nom=md[2];const T=sinEtq(a.texto),dl=T.match(/^\s*direcci[oó]n\s*:\s*([^,\n]+)/im),dt=depBuscar(md[1]),dp=dl?{calle:dl[1].replace(/^cl\.?\s+/i,''),deposito:dt&&dt.deposito}:dt;
     /* se enseña el nº de depósito (GT850000…); si no se sabe, el código de instalación */
     const dn=(T.match(/dep[oó]sito\s*n[ºo°]\s*([A-Z]{1,2}\d{5,7}|\d{8})/i)||[])[1]||(dp&&dp.deposito)||md[1];
@@ -496,7 +496,7 @@ const save=()=>{
 // ---- Compartir los avisos con la hoja de Google ----
 const CAMPOS=['id','fecha','hora','tec','emp','tipo','texto','estado','motivo','por','antes'];  /* antes: cómo había quedado el aviso al cerrarlo (realizado, no hecho…) */
 /* Etiquetas de color (se marcan al meter o editar el aviso) */
-/* Se guardan al principio del texto del aviso («🔴📞 Pedro Gómez…»): así la hoja no necesita otra columna */
+/* Se guardan al principio del texto del aviso («🔴📞 Nombre Apellido…»): así la hoja no necesita otra columna */
 const ETIQ=[['urg','🔴','Urgente'],['llamar','📞','Avisar antes'],['pieza','🔧','Pieza pedida'],['mayor','👵','Persona mayor'],['cobrar','💶','Cobrar']];
 const ETQ_RE=/^((?:🔴|📞|🔧|👵|💶)+)[ \t]+/u;
 const etiqs=a=>{const m=String(a.texto||'').match(ETQ_RE);return m?ETIQ.filter(e=>m[1].includes(e[1])).map(e=>e[0]):[]};
