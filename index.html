@@ -678,6 +678,10 @@ const puebloLargo=a=>{const t=' '+sinTilde(textoPue(a)).replace(/[^a-z0-9ñ]+/g,
   if(!best){const m=sinEtq(a.texto).trim().match(/^(\d{6,10})\s+(?:rdx|redexis)\s+dep/i);const dp=m&&depBuscar(m[1]);if(dp&&dp.pueblo)best=titCase(dp.pueblo.toLowerCase())}
   if(!best){const m=sinEtq(a.texto).match(/\/\s*([A-Za-zÁÉÍÓÚÑáéíóúñ .\-]+?)\s*\/\s*\d{5}\s*\/\s*(cuenca|albacete|valencia|murcia|toledo|ciudad real)\b/i);if(m)best=titCase(m[1])}
   if(!best){const m=sinEtq(a.texto).match(/\t\s*([A-Za-zÁÉÍÓÚÑáéíóúñ .\-]+?)\s*\/\s*[A-Za-zÁÉÍÓÚÑáéíóúñ .\-]+\s*\/\s*\d{4,5}\b/);if(m)best=titCase(m[1])}
+  /* «… ⇥ PUEBLO / 16XXX / CALLE …»: pueblo y código postal */
+  if(!best){const m=sinEtq(a.texto).match(/(?:\t|\/)\s*([A-Za-zÁÉÍÓÚÑáéíóúñ][A-Za-zÁÉÍÓÚÑáéíóúñ .\-]+?)\s*\/\s*\d{5}\s*\//);if(m)best=titCase(m[1].trim())}
+  /* «… - PUEBLO (CUENCA) - …» · «… - PUEBLO, CUENCA - …» */
+  if(!best){const m=sinEtq(a.texto).match(/(?:^|\s[-–]\s|\n)\s*([A-Za-zÁÉÍÓÚÑáéíóúñ][A-Za-zÁÉÍÓÚÑáéíóúñ .']{2,40}?)\s*(?:\(\s*cuenca\s*\)|,\s*cuenca)\s*(?=[-–]|$|\n)/im);if(m)best=titCase(m[1].trim())}
   return best};
 /* nombres cortos para enseñar (el largo se sigue usando para buscar y para el historial) */
 const PUE_CORTO={'Chinchilla de Monte-Aragón':'Chinchilla','Chinchilla de Montearagón':'Chinchilla'};
