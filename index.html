@@ -676,6 +676,10 @@ const PUE_N=PUEBLOS.flatMap(p=>[[p,sinTilde(p).replace(/[^a-z0-9ñ]+/g,' ').trim
 const textoPue=a=>{const x=sinEtq(a.texto||'');if(!descarga(a))return x;const l=x.split('\n');return [l[0]].concat(l.filter(y=>/^\s*direcci[oó]n\s*:/i.test(y))).join('\n')};
 const puebloLargo=a=>{const t=' '+sinTilde(textoPue(a)).replace(/[^a-z0-9ñ]+/g,' ').replace(/([a-zñ])\1{2,}/g,'$1$1')+' '; /* «VILLARRROBLEDO»: letra de más */let best='',pos=-1;
   if(!/\d/.test(t)&&t.trim().split(' ').length<=4&&!/\n/.test(sinEtq(a.texto).trim()))return''; /* «Luis Munera» es un nombre, no el pueblo */
+  /* un trozo entre guiones que es SOLO un pueblo («- ALBACETE -») manda sobre un apellido que también es pueblo («NOMBRE MUNERA APELLIDO») */
+  {const tr=sinEtq(a.texto).split(/\s+[-–]\s+|\n/).map(x=>' '+sinTilde(x).replace(/[^a-z0-9ñ]+/g,' ').trim()+' ');let ex='';
+   for(const x of tr)for(const [p,n] of PUE_N.concat(PUE_CU_N))if(x===' '+n+' ')ex=p;
+   if(ex)return ex}
   for(const [p,n] of PUE_N){const i=t.lastIndexOf(' '+n+' ');if(i>pos||(i===pos&&i>=0&&n.length>sinTilde(best).length)){pos=i;best=p}}
   const ab=t.lastIndexOf(' ab ');if(ab>pos)best='Albacete';
   if(!best){for(const [p,n] of PUE_CU_N){const i=t.lastIndexOf(' '+n+' ');if(i>pos){pos=i;best=p}}}
