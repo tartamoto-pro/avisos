@@ -46,7 +46,15 @@ function asuntoBase_(s) {
   do {
     antes = t;
     t = t.replace(/^\s*(re|rv|fw|fwd|reenviado|respuesta|modificaci[oó]n|modificado|cambio|anulaci[oó]n|anulada|anulado|urgente|importante|aviso)\s*[:\-]\s*/i, '');
+    // también sin dos puntos: «ANULADA Descargas de GNL…», «MODIFICACION Multidescarga de…»
+    t = t.replace(/^\s*(modificaci[oó]n|modificada|modificado|anulaci[oó]n|anulada|anulado|cancelaci[oó]n|cancelada|cancelado)\s+(?=(multi)?descargas?\b|cisterna|pedido)/i, '');
   } while (t !== antes);
+  return sinTilde_(t).replace(/\s+/g, ' ').trim();
+}
+/* cómo se juntaban antes (para limpiar los avisos repetidos que salieron de un «MODIFICACION …» sin dos puntos) */
+function asuntoBaseViejo_(s) {
+  var t = String(s || '').trim(), antes;
+  do { antes = t; t = t.replace(/^\s*(re|rv|fw|fwd|reenviado|respuesta|modificaci[oó]n|modificado|cambio|anulaci[oó]n|anulada|anulado|urgente|importante|aviso)\s*[:\-]\s*/i, ''); } while (t !== antes);
   return sinTilde_(t).replace(/\s+/g, ' ').trim();
 }
 
@@ -495,6 +503,24 @@ function revisarDescargas() {
       }
     });
     props.setProperty(clave, JSON.stringify(ahora));
+  });
+  // avisos repetidos de antes: un «MODIFICACION …»/«ANULADA …» sin dos puntos se apuntaba como descarga aparte.
+  // Ahora va junto a su descarga; los que salieron de aquel grupo suelto se quitan (sin asignar) o se avisa (asignados).
+  Object.keys(g).forEach(function (b) {
+    var bien = JSON.parse(props.getProperty('g:' + idAviso_(b, '', 0)) || '{}');
+    g[b].map(function (c) { return asuntoBaseViejo_(c.asunto); }).filter(function (v, i, arr) { return v !== b && arr.indexOf(v) === i; }).forEach(function (vieja) {
+      var k2 = 'g:' + idAviso_(vieja, '', 0), suelto = JSON.parse(props.getProperty(k2) || 'null');
+      if (!suelto) return;
+      if (!actuales) actuales = avisosActuales_();
+      Object.keys(suelto).forEach(function (id) {
+        if (bien[id] || suelto[id].fecha < hoy_()) return;
+        var ya = actuales.filter(function (x) { return String(x.id) === String(id); })[0];
+        if (!ya) return;
+        if (!ya.tec || ya.tec === COLUMNA || VIEJAS.indexOf(ya.tec) >= 0) borrar.push(Number(id));
+        else comentarios.push({ id: Number(id), texto: 'Esta descarga salió repetida por un correo de Redexis de modificación/anulación. Mira la otra del mismo día.' });
+      });
+      props.deleteProperty(k2);
+    });
   });
   // GLP: se crean y, si Redexis cambia la fecha del mismo pedido, se actualizan (no se borran)
   var anuladas = anulacionesGlp_();
