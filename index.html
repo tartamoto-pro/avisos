@@ -427,6 +427,9 @@ function cliDir(a){
   dir=partes.find(x=>VIA_RE.test(x)&&/\d/.test(x))||'';
   if(!dir)dir=partes.find(x=>/^[A-Za-zÁÉÍÓÚÑáéíóúñ .ºª]{3,},?\s*\d+[A-Za-z]?\b/.test(x)&&!esTel(x)&&!/[6789](?:[\s.]*\d){8}/.test(x)&&!esDni(x)&&!/aver|revis|presup|error|euros|€/i.test(x)&&(!ap||x.indexOf(ap[0])<0))||'';
   if(!dir&&ap){const r=txt.slice(txt.indexOf(ap[0])+ap[0].length).replace(/^\s*[A-Z]?\d{7,8}[A-Z]\s*/,'').match(/^\s*([A-ZÁÉÍÓÚÑ][A-ZÁÉÍÓÚÑ .ºª\/]+,?\s*\d+[^\n\t\-–]{0,12})/);if(r)dir=r[1];}
+  /* Redexis (bajas…): «NOMBRE APELLIDOS / 6XXXXXXXX / 0000000000 ⇥ PUEBLO / 16XXX / CALLE … 2, BJ B, (PORTAL 1) - …» */
+  {const mn=sinEtq(a.texto).trim().match(/^([A-Za-zÁÉÍÓÚÑÜáéíóúñü][^\/\d\t\n]{3,}?)\s*\/\s*(?:\+?34)?[6789](?:[\s.]*\d){8}\s*\/\s*\d{6,14}\s*(?:\t+|\s{2,}|\s*\/\s*)[^\/\n]+?\s*\/\s*\d{4,5}\s*\/\s*([^\n]+)/);
+   if(mn)return{nom:titCase(mn[1].trim()),dir:titCase(mn[2].split(/\s+[-–]\s+/)[0].replace(/\s*\((portal[^)]*)\)/i,' $1').replace(/^calle\s+/i,'').trim())}}
   /* orden de Redexis sobre un depósito: «000030616905 / PLA-TDP / DEP BLOQUE VILLA ROMANA / 50120460 ⇥ CAPITAL DEL AJO / LAS PEDROÑERAS / 16660 / Cuenca» */
   {const mp=sinEtq(a.texto).replace(/\s+/g,' ').trim().match(/^(\d{8,12})\s*\/\s*([A-Z]{2,5}-[A-Z]{2,5})\s*\/\s*(.+?)\s*\/\s*(\d{8})\s+(.+)$/i);
    if(mp){const dr=mp[5].split('/').map(x=>x.trim()).filter(Boolean),k=dr.findIndex(x=>/^\d{5}$/.test(x)),cal=k>=2?dr.slice(0,k-1).join(' '):'',dt=depBuscar(mp[4]);
