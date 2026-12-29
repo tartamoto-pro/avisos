@@ -860,7 +860,17 @@ $('frm').addEventListener('submit',e=>{
   else if(editId){const a=st.avisos.find(x=>x.id===editId);const cambia=a.fecha!==o.fecha||a.tec!==o.tec||a.hora!==o.hora;if(a.estado==='nohecho'&&cambia){o.estado='pend';o.motivo=''}
   if(a.estado==='pendrep'&&cambia&&a.fecha){const d=parse(a.fecha);o.texto=o.texto+`\n— Visita ${d.getDate()}/${d.getMonth()+1} ${a.tec||''}: pendiente (${a.motivo||''})`;o.estado='pend';o.motivo=''}
   if((a.estado==='ok'||a.estado==='cerrado')&&(a.fecha!==o.fecha||a.tec!==o.tec)&&a.fecha){const d=parse(a.fecha);o.texto=o.texto+`\n— Visita ${d.getDate()}/${d.getMonth()+1} ${a.tec||''}: realizada`;o.estado='pend';o.motivo=''}Object.assign(a,o)}
-  else st.avisos.push({...o,id:Date.now()*1000+Math.floor(Math.random()*1000),estado:'pend',por:$('who').value});
+  else{
+    /* descarga de GLP escrita a mano que ya llegó por correo de Redexis (sin asignar): se asigna esa, para no tenerla dos veces */
+    const nD=(o.texto.match(/\b(5\d{7}|[A-Z]{1,4}\d{5,})\b/)||[])[1];
+    const ya=nD&&/glp/i.test(o.texto+' '+(o.tipo||''))&&st.avisos.find(x=>x.estado==='pend'&&(!x.tec||x.tec==='GNL - GLP')&&new RegExp('\\b'+nD+'\\b').test(x.texto||'')&&/descarga\s*glp/i.test((x.tipo||'')+' '+x.texto));
+    const fY=ya&&ya.fecha?parse(ya.fecha):null;
+    if(ya&&confirm(`Esta descarga (${nD}) ya está en «Descargas GLP», llegada por correo de Redexis${fY?' para el '+fY.getDate()+'/'+(fY.getMonth()+1):''} y sin asignar.\n\nAceptar: asignar ESA con este técnico, día y hora (y lo que has escrito se añade como nota).\nCancelar: crear otra nueva.`)){
+      ya.tec=o.tec;ya.fecha=o.fecha;ya.hora=o.hora;ya.texto=ya.texto+'\nOficina: '+o.texto.replace(/\s*\n\s*/g,' · ');
+      if(o.etq&&o.etq.length)ya.etq=[...new Set([...(ya.etq||[]),...o.etq])];
+    }
+    else st.avisos.push({...o,id:Date.now()*1000+Math.floor(Math.random()*1000),estado:'pend',por:$('who').value});
+  }
   if(o.fecha){const l=lunes(parse(o.fecha)),l0=lunes(ref);st.sem=Math.round((l-l0)/6048e5)}
   if(!st.ver.includes(o.tec))st.ver.push(o.tec);
   $('dlg').close();all();
