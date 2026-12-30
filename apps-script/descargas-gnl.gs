@@ -138,6 +138,7 @@ function planDescarga_(correos) {
   var plan = null, pedido = '';
   correos.sort(function (a, b) { return a.fecha - b.fecha; }).forEach(function (c) {
     var r = leerCorreo_(c.texto, c.fecha);
+    if (!r.dias.length && !r.anula && c.plano) { var rp = leerCorreo_(c.plano, c.fecha); if (rp.dias.length) r = rp; }   // a veces el HTML viene partido raro: el texto plano sí trae el día
     if (r.dias.length) {
       // «MODIFICACION», «retrasamos», «adelantamos», «anulando», «quedando»…: la lista nueva sustituye a la anterior.
       // Si no (p. ej. «Pedimos cisterna para este sábado» o «Adjuntamos nº de pedido»), se añade o se actualiza ese día.
@@ -236,7 +237,7 @@ function correosAgrupados_() {
       if (!/gnl|descarga|cisterna/i.test(asunto)) return;
       var b = asuntoBase_(asunto);
       if (/\bglp\b/i.test(asunto) && !/\bgnl\b/i.test(asunto)) return;      // descargas de GLP: no son de esto
-      (grupos[b] = grupos[b] || []).push({ fecha: m.getDate(), asunto: asunto, texto: textoCorreo_(m.getBody(), plano), todo: textoCompleto_(m.getBody(), plano) });
+      (grupos[b] = grupos[b] || []).push({ fecha: m.getDate(), asunto: asunto, texto: textoCorreo_(m.getBody(), plano), plano: textoCorreo_('', plano), todo: textoCompleto_(m.getBody(), plano) });
     });
   });
   return grupos;
@@ -259,7 +260,13 @@ function probar() {
   Object.keys(g).forEach(function (b) {
     var plan = planDescarga_(g[b]);
     Logger.log('━━ ' + b + '  (' + g[b].length + ' correos)');
-    if (!plan) { Logger.log('   no he encontrado día ni hora'); return; }
+    if (!plan) {
+      Logger.log('   no he encontrado día ni hora');
+      var c0 = g[b][g[b].length - 1], tx = String(c0.plano || c0.texto || '');
+      var i0 = tx.search(/(lunes|martes|mi[eé]rcoles|jueves|viernes|s[aá]bado|domingo)\s+\d/i);
+      Logger.log('   (texto' + (i0 >= 0 ? ' cerca del día' : '') + ': ' + JSON.stringify(tx.slice(Math.max(0, i0 - 40), Math.max(0, i0 - 40) + 300)) + ')');
+      return;
+    }
     if (plan.anulada) Logger.log('   ANULADA');
     avisosDe_(b, plan).forEach(function (a) { if (a.fecha < hoy_()) return; Logger.log('   ' + a.fecha + ' ' + a.hora + '\n' + a.texto.replace(/^/gm, '      ')); });
     if (!plan.plantas.length && !plan.anulada) Logger.log('   no es de nuestras plantas');
