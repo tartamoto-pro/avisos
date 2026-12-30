@@ -840,13 +840,14 @@ function renderPhone(){
 const TXT={retraso:'El técnico marca «Realizado» en su móvil y la oficina lo ve unas horas después, sin la hora a la que se marcó.',dia:'Todo lo realizado durante el día llega a la oficina de golpe por la noche, sin horas.',mano:'Nada llega solo: el técnico pulsa «Enviar a oficina» cuando quiere (por ejemplo, al acabar la jornada).'};
 function all(){renderLeg();renderGrid();renderPhone();save()}
 
+const chofEsPueblo=n=>{const k=sinTilde(n).replace(/[^a-z]/g,'');return PUEBLOS.concat(PUEBLOS_CU,["Estación de Chinchilla","Estación de Minaya"]).some(p=>sinTilde(p).replace(/[^a-z]/g,'')===k)};  /* «Horcajo de Santiago» no es un chófer */
 /* 🚚 agenda de chóferes: sale de los propios avisos («Chófer Paco 687 725 846», «CHOFER/PACO/687-725-846», «Paco Pérez (chófer) tlf 6…»). Sin nombre no se apunta. */
 function chofDe(t){
   var out = [], SEP = "[\\s:.,;\\-–/|()]*", L = "A-Za-zÁÉÍÓÚÑÜáéíóúñü", PAL = "(?:ch[oó]fer(?:es)?|conductor(?:a)?)";
   var TEL = "((?:\\+?34)?[6789](?:[\\s.\\-/]*\\d){8})", TW = "(?:(?:t(?:e?l[eé]?f?(?:ono)?|lf|fno)|m[oó]vil|n[ºo°]|num)\\.?" + SEP + ")?";
   var W = "(?!(?:t(?:e?l[eé]?f?(?:ono)?|lf|fno)|m[oó]vil|num|ch[oó]fer|conductor)(?![" + L + "]))[" + L + "]{2,}";
   var NOM = "((?:" + W + "\\.?\\s+){0,2}" + W + ")", FIN = "(?=$|\\s*[-–/|,;()]|\\s+\\d)";
-  var malo = function(n){ return !n || n.length < 2 || /^(del?|el|es|y)$/i.test(n) || /\b(t(?:e?l[eé]?f?(?:ono)?|lf|fno)|m[oó]vil|num|descarga|glp|gnl|redexis|repsol|dep[oó]sito|planta|cisterna|pedido)\b/i.test(n); };
+  var malo = function(n){ return !n || n.length < 2 || /^(del?|el|es|y)$/i.test(n) || /\b(t(?:e?l[eé]?f?(?:ono)?|lf|fno)|m[oó]vil|num|descarga|glp|gnl|redexis|repsol|dep[oó]sito|planta|cisterna|pedido)\b/i.test(n) || (typeof chofEsPueblo === "function" && chofEsPueblo(n)); };
   String(t || "").split(/\n/).forEach(function(l){
     /* en cualquier orden: «chófer nombre tel», «nombre chófer tel», «chófer tel nombre», «tel chófer nombre», «tel nombre chófer», «nombre tel chófer» */
     var PRE = "[\\s(]*" + PAL + "\\)?";   /* «Luis Gijón chófer», «Luis Gijón (chófer)» */
