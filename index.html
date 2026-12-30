@@ -840,16 +840,17 @@ function renderPhone(){
 const TXT={retraso:'El técnico marca «Realizado» en su móvil y la oficina lo ve unas horas después, sin la hora a la que se marcó.',dia:'Todo lo realizado durante el día llega a la oficina de golpe por la noche, sin horas.',mano:'Nada llega solo: el técnico pulsa «Enviar a oficina» cuando quiere (por ejemplo, al acabar la jornada).'};
 function all(){renderLeg();renderGrid();renderPhone();save()}
 
-/* 🚚 agenda de chóferes: sale de los propios avisos («Chófer Paco 687 725 846», «Paco Pérez chófer tlf 6…»). Sin nombre no se apunta. */
+/* 🚚 agenda de chóferes: sale de los propios avisos («Chófer Paco 687 725 846», «CHOFER/PACO/687-725-846», «Paco Pérez (chófer) tlf 6…»). Sin nombre no se apunta. */
 function chofDe(t){
-  var out = [], TEL = "((?:\\+?34)?[6789](?:[\\s.]*\\d){8})", TW = "(?:t(?:e?l[eé]?f?(?:ono)?|lf|fno)\\.?\\s*[:.]?\\s*)?";
+  var out = [], SEP = "[\\s:.,;\\-–/|()]*", L = "A-Za-zÁÉÍÓÚÑÜáéíóúñü", PAL = "(?:ch[oó]fer(?:es)?|conductor(?:a)?)";
+  var TEL = "((?:\\+?34)?[6789](?:[\\s.\\-/]*\\d){8})", TW = "(?:(?:t(?:e?l[eé]?f?(?:ono)?|lf|fno)|m[oó]vil|n[ºo°]|num)\\.?" + SEP + ")?";
+  var NOM = "((?:[" + L + "]{2,}\\.?[\\s\\-]+){0,2}?[" + L + "]{2,})";
+  var malo = function(n){ return !n || n.length < 2 || /^(t(?:e?l[eé]?f?(?:ono)?|lf|fno)|m[oó]vil|num|descarga|glp|gnl|redexis|repsol|del?|el|es|y|tlf\.?)$/i.test(n); };
   String(t || "").split(/\n/).forEach(function(l){
-    var malo = function(n){ return !n || n.length < 2 || /^(t(?:e?l[eé]?f?(?:ono)?|lf|fno)|m[oó]vil|descarga|glp|gnl|redexis|repsol|del?|el|es|y)$/i.test(n); };
-    var m = [l.match(new RegExp("ch[oó]fer(?:es)?\\s*[:.\\-]?\\s*((?:[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{2,}\\.?\\s+){0,2}?[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{2,})?\\s*[-,:]?\\s*" + TW + TEL, "i")),
-      l.match(new RegExp("((?:[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{2,}\\s+){0,2}[A-Za-zÁÉÍÓÚÑÜáéíóúñü]{3,})\\s*[-,]?\\s*ch[oó]fer\\s*[:.\\-]?\\s*" + TW + TEL, "i"))]
-      .filter(function(x){ return x && !malo((x[1] || "").trim()); })[0];
+    var m = [l.match(new RegExp(PAL + SEP + NOM + "?" + SEP + TW + TEL, "i")), l.match(new RegExp(NOM + SEP + PAL + SEP + TW + TEL, "i"))]
+      .filter(function(x){ return x && !malo((x[1] || "").replace(/[\s\-]+$/, "").trim()); })[0];
     if(!m) return;
-    var n = m[1].trim();
+    var n = m[1].replace(/[\s\-]+/g, " ").trim();
     out.push({ n: n.toLowerCase().replace(/(^|\s)(\S)/g, function(x, a, b){ return a + b.toUpperCase(); }), tel: m[2].replace(/\D/g, "").slice(-9) });
   });
   return out;
@@ -871,7 +872,7 @@ function chofBusca(ag, nombre){
 /* sugerencia al escribir «Chófer Paco» sin teléfono, y la agenda para consultar */
 function chofSugPintar(){
   const f=$('frm'),box=$('chofSug');if(!box)return;const ag=agendaChof(st.avisos),ks=Object.keys(ag).sort();
-  const ult=(f.texto.value.split('\n').pop()||''),m=ult.match(/ch[oó]fer\s*[:.\-]?\s*([A-Za-zÁÉÍÓÚÑÜáéíóúñü][A-Za-zÁÉÍÓÚÑÜáéíóúñü .]{1,30})\s*$/i);
+  const ult=(f.texto.value.split('\n').pop()||''),m=ult.match(/(?:ch[oó]fer|conductor)[\s:.\-–\/|]*([A-Za-zÁÉÍÓÚÑÜáéíóúñü][A-Za-zÁÉÍÓÚÑÜáéíóúñü .\-]{1,30}?)[\s\-\/]*$/i);
   const cb=m&&!/\d{6}/.test(ult)?chofBusca(ag,m[1]):null;
   box.innerHTML=(cb?`<button type="button" class="mini" data-chtel="${cb.tel}">🚚 ${esc(cb.n)} · ${cb.tel.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3')} — añadir teléfono</button>`:'')+
     (ks.length?`<details style="margin-top:4px"><summary style="cursor:pointer;opacity:.75">🚚 Agenda de chóferes (${ks.length})</summary>`+ks.map(k=>`<div style="margin:3px 0"><a href="#" data-chadd="${esc(ag[k].n)}|${ag[k].tel}">${esc(ag[k].n)}</a> · ${ag[k].tel.replace(/(\d{3})(\d{3})(\d{3})/,'$1 $2 $3')} <small style="opacity:.6">(último: ${ag[k].f?ag[k].f.split('-').reverse().slice(0,2).join('/'):'¿?'})</small></div>`).join('')+
