@@ -49,6 +49,7 @@ function asuntoBase_(s) {
     // también sin dos puntos: «ANULADA Descargas de GNL…», «MODIFICACION Multidescarga de…»
     t = t.replace(/^\s*(modificaci[oó]n|modificada|modificado|anulaci[oó]n|anulada|anulado|cancelaci[oó]n|cancelada|cancelado)\s+(?=(multi)?descargas?\b|cisterna|pedido)/i, '');
   } while (t !== antes);
+  t = t.replace(/[\s\-–]+(limitad[ao]s?|limitaci[oó]n)\s*$/i, '');   // «… 29 y 31-12-2026 LIMITADA» va con su descarga
   return sinTilde_(t).replace(/\s+/g, ' ').trim();
 }
 /* cómo se juntaban antes (para limpiar los avisos repetidos que salieron de un «MODIFICACION …» sin dos puntos) */
@@ -151,6 +152,15 @@ function planDescarga_(correos) {
       plan = { plantas: r.plantas.length ? r.plantas : (plan ? plan.plantas : []), otras: r.plantas.length ? r.otras : (plan ? plan.otras : []), dias: dias, asunto: c.asunto };
     } else if (r.plantas.length && plan) { plan.plantas = r.plantas; plan.otras = r.otras; }
     else if (r.anula) plan = { plantas: [], otras: [], dias: [], asunto: c.asunto, anulada: true };
+    else if (plan && /limit/i.test(c.asunto + ' ' + c.texto)) {
+      // «Se ha limitado la carga … de hoy 30.12.26 a 16.000 kilos. El nº de pedido … es 26819628» → nota en esa descarga
+      var tl = (c.plano || c.texto || '').replace(/\s+/g, ' ');
+      var kg = (tl.match(/limit\w*.{0,100}?(\d{1,3}(?:[.\s]\d{3})+|\d{4,6})\s*(?:kg|kilos)/i) || [])[1];
+      var pl = (tl.match(/pedido[^\d]{0,40}(\d{6,})/i) || [])[1];
+      var fl = tl.match(/\b(\d{1,2})[.\/\-](\d{1,2})[.\/\-](\d{2,4})\b/);
+      var fd = fl ? (fl[3].length === 2 ? '20' + fl[3] : fl[3]) + '-' + ('0' + fl[2]).slice(-2) + '-' + ('0' + fl[1]).slice(-2) : '*';
+      if (kg) { plan.notasDia = plan.notasDia || {}; plan.notasDia[fd] = '⚖ Carga LIMITADA a ' + kg.replace(/\s/g, '.') + ' kg' + (pl ? ' (pedido ' + pl + ')' : ''); }
+    }
     if (r.pedido) pedido = r.pedido;
   });
   // sin día en el texto: el del asunto, si trae una sola fecha («… Planta de Hellín 07-01-27»); la hora, la del texto si sale («10:00 horas»)
@@ -228,6 +238,11 @@ function avisosDe_(base, plan) {
       var ped = d.pedido || plan.pedido;
       if (ped) lin.push('Nº de pedido: ' + ped);
       if (plan.desdeAsunto) lin.push('(el día sale del asunto del correo: compruébalo)');
+      // nota de «limitada»: su día, o la primera descarga desde ese día (el correo suele hablar del día de la CARGA, el anterior)
+      if (plan.notasDia) Object.keys(plan.notasDia).forEach(function (fn) {
+        var dest = fn === '*' ? d.fecha : (plan.dias.filter(function (x) { return x.fecha >= fn; })[0] || {}).fecha;
+        if (dest === d.fecha) lin.push(plan.notasDia[fn]);
+      });
       lin.push('Correo de Redexis: ' + plan.asunto);
       out.push({ planta: p.nombre, fecha: d.fecha, hora: d.hora, emp: 'Redexis', tipo: 'Descarga GNL', texto: lin.join('\n') });
     });
