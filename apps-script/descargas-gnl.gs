@@ -153,6 +153,17 @@ function planDescarga_(correos) {
     else if (r.anula) plan = { plantas: [], otras: [], dias: [], asunto: c.asunto, anulada: true };
     if (r.pedido) pedido = r.pedido;
   });
+  // sin día en el texto: el del asunto, si trae una sola fecha («… Planta de Hellín 07-01-27»); la hora, la del texto si sale («10:00 horas»)
+  if (!plan && correos.length) {
+    var ult = correos[correos.length - 1], fa = String(ult.asunto).match(/(?:^|\s)(\d{1,2})[-\/.](\d{1,2})[-\/.](\d{2,4})\s*$/);
+    var txA = (ult.plano || '') + '\n' + (ult.texto || '');
+    if (fa && !/\d{1,2}\s*(y|,)\s*\d{1,2}[-\/.]\d{1,2}/.test(ult.asunto) && /cisterna/i.test(txA)) {
+      var an = fa[3].length === 2 ? '20' + fa[3] : fa[3], ha = txA.match(/\b(\d{1,2})[:.](\d{2})\s*h(?:oras?)?\b/i);
+      var rA = leerCorreo_(txA, ult.fecha);
+      plan = { plantas: rA.plantas, otras: rA.otras, asunto: ult.asunto, desdeAsunto: true,
+        dias: [{ fecha: an + '-' + ('0' + fa[2]).slice(-2) + '-' + ('0' + fa[1]).slice(-2), hora: ha ? ('0' + ha[1]).slice(-2) + ':' + ha[2] : '', cisternas: 1, pedido: '', carga: '' }] };
+    }
+  }
   if (plan) {
     plan.pedido = pedido;
     // sin plantas en el texto: las del correo original citado debajo (el más reciente que las diga)
@@ -216,6 +227,7 @@ function avisosDe_(base, plan) {
       if (d.carga) lin.push('La cisterna ' + d.carga);
       var ped = d.pedido || plan.pedido;
       if (ped) lin.push('Nº de pedido: ' + ped);
+      if (plan.desdeAsunto) lin.push('(el día sale del asunto del correo: compruébalo)');
       lin.push('Correo de Redexis: ' + plan.asunto);
       out.push({ planta: p.nombre, fecha: d.fecha, hora: d.hora, emp: 'Redexis', tipo: 'Descarga GNL', texto: lin.join('\n') });
     });
