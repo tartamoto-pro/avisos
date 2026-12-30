@@ -844,14 +844,19 @@ function all(){renderLeg();renderGrid();renderPhone();save()}
 function chofDe(t){
   var out = [], SEP = "[\\s:.,;\\-–/|()]*", L = "A-Za-zÁÉÍÓÚÑÜáéíóúñü", PAL = "(?:ch[oó]fer(?:es)?|conductor(?:a)?)";
   var TEL = "((?:\\+?34)?[6789](?:[\\s.\\-/]*\\d){8})", TW = "(?:(?:t(?:e?l[eé]?f?(?:ono)?|lf|fno)|m[oó]vil|n[ºo°]|num)\\.?" + SEP + ")?";
-  var NOM = "((?:[" + L + "]{2,}\\.?[\\s\\-]+){0,2}?[" + L + "]{2,})";
-  var malo = function(n){ return !n || n.length < 2 || /^(t(?:e?l[eé]?f?(?:ono)?|lf|fno)|m[oó]vil|num|descarga|glp|gnl|redexis|repsol|del?|el|es|y|tlf\.?)$/i.test(n); };
+  var W = "(?!(?:t(?:e?l[eé]?f?(?:ono)?|lf|fno)|m[oó]vil|num|ch[oó]fer|conductor)(?![" + L + "]))[" + L + "]{2,}";
+  var NOM = "((?:" + W + "\\.?\\s+){0,2}" + W + ")", FIN = "(?=$|\\s*[-–/|,;()]|\\s+\\d)";
+  var malo = function(n){ return !n || n.length < 2 || /^(del?|el|es|y)$/i.test(n) || /\b(t(?:e?l[eé]?f?(?:ono)?|lf|fno)|m[oó]vil|num|descarga|glp|gnl|redexis|repsol|dep[oó]sito|planta|cisterna|pedido)\b/i.test(n); };
   String(t || "").split(/\n/).forEach(function(l){
-    var m = [l.match(new RegExp(PAL + SEP + NOM + "?" + SEP + TW + TEL, "i")), l.match(new RegExp(NOM + SEP + PAL + SEP + TW + TEL, "i"))]
-      .filter(function(x){ return x && !malo((x[1] || "").replace(/[\s\-]+$/, "").trim()); })[0];
-    if(!m) return;
-    var n = m[1].replace(/[\s\-]+/g, " ").trim();
-    out.push({ n: n.toLowerCase().replace(/(^|\s)(\S)/g, function(x, a, b){ return a + b.toUpperCase(); }), tel: m[2].replace(/\D/g, "").slice(-9) });
+    /* en cualquier orden: «chófer nombre tel», «nombre chófer tel», «chófer tel nombre», «tel chófer nombre», «tel nombre chófer», «nombre tel chófer» */
+    var PRE = "[\\s(]*" + PAL + "\\)?";   /* «Luis Gijón chófer», «Luis Gijón (chófer)» */
+    var R = [[PAL + SEP + NOM + SEP + TW + TEL, 1, 2], [NOM + PRE + SEP + TW + TEL, 1, 2], [PAL + SEP + TW + TEL + SEP + NOM + FIN, 2, 1],
+             [TEL + SEP + PAL + SEP + NOM + FIN, 2, 1], [TEL + SEP + NOM + PRE, 2, 1], [NOM + SEP + TW + TEL + PRE, 1, 2]];
+    var hit = null;
+    R.some(function(r){ var x = l.match(new RegExp(r[0], "i")); if(x && !malo((x[r[1]] || "").replace(/[\s\-]+$/, "").trim())){ hit = { n: x[r[1]], tel: x[r[2]] }; return true; } return false; });
+    if(!hit) return;
+    var n = hit.n.replace(/[\s\-]+/g, " ").trim();
+    out.push({ n: n.toLowerCase().replace(/(^|\s)(\S)/g, function(x, a, b){ return a + b.toUpperCase(); }), tel: hit.tel.replace(/\D/g, "").slice(-9) });
   });
   return out;
 }
