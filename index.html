@@ -851,7 +851,7 @@ function chofDe(t){
   String(t || "").split(/\n/).forEach(function(l){
     /* en cualquier orden: «chófer nombre tel», «nombre chófer tel», «chófer tel nombre», «tel chófer nombre», «tel nombre chófer», «nombre tel chófer» */
     var PRE = "[\\s(]*" + PAL + "\\)?";   /* «Luis Gijón chófer», «Luis Gijón (chófer)» */
-    var R = [[PAL + SEP + NOM + SEP + TW + TEL, 1, 2], [NOM + PRE + SEP + TW + TEL, 1, 2], [PAL + SEP + TW + TEL + SEP + NOM + FIN, 2, 1],
+    var R = [[PAL + SEP + TW + NOM + SEP + TW + TEL, 1, 2], [NOM + PRE + SEP + TW + TEL, 1, 2], [PAL + SEP + TW + TEL + SEP + NOM + FIN, 2, 1],
              [TEL + SEP + PAL + SEP + NOM + FIN, 2, 1], [TEL + SEP + NOM + PRE, 2, 1], [NOM + SEP + TW + TEL + PRE, 1, 2]];
     var hit = null;
     R.some(function(r){ var x = l.match(new RegExp(r[0], "i")); if(x && !malo((x[r[1]] || "").replace(/[\s\-]+$/, "").trim())){ hit = { n: x[r[1]], tel: x[r[2]] }; return true; } return false; });
