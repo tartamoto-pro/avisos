@@ -865,7 +865,7 @@ function chofKey(n){ return String(n || "").normalize("NFD").replace(/[\u0300-\u
 function agendaChof(avisos){
   var ag = {};
   (avisos || []).slice().sort(function(a, b){ return (a.fecha || "").localeCompare(b.fecha || "") || (+a.id - +b.id); }).forEach(function(a){
-    var tp = /gnl/i.test((a.tipo || "") + " " + (a.texto || "")) ? "GNL" : /glp/i.test((a.tipo || "") + " " + (a.texto || "")) ? "GLP" : "";
+    var tp = /gnl|airbus|moeve|gasinera/i.test((a.tipo || "") + " " + (a.texto || "")) ? "GNL" : /glp/i.test((a.tipo || "") + " " + (a.texto || "")) ? "GLP" : "";
     chofDe(a.texto).forEach(function(c){ ag[chofKey(c.n)] = { n: c.n, tel: c.tel, f: a.fecha || "", tp: tp }; });
   });
   return ag;
